@@ -12,7 +12,7 @@ This page, the Ada, and this README were written by an AI assistant (Grok) for R
 
 ## Use it
 
-Open the link above in Chrome or Edge on a computer with WebGPU. The first visit downloads a small chat model (about 200 MB on a desktop, the 135M model on a narrow screen) and the browser caches it. Later visits start from that cache.
+Open the link above in Chrome or Edge on a computer with WebGPU. The first time a browser follows a githack HTML link, githack shows a short notice. Choose **Open the page**. The first visit then downloads a small chat model (about 200 MB on a desktop, the 135M model on a narrow screen) and the browser caches it. Later visits start from that cache.
 
 Type in the box at the bottom. Enter sends. The pretrained reply is the main column. The tiny mind's own fragment sits under that reply and in the panel on the right (under the conversation on a phone). Its loss, hidden width, memories and steps update as it trains.
 
