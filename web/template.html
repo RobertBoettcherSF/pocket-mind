@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Mind</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='2' fill='%23ececf1'/%3E%3Ctext x='3' y='12' font-size='11' font-family='sans-serif' fill='%23202123'%3EP%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #343541;
+    --bar: #202123;
+    --stripe: #444654;
+    --text: #ececf1;
+    --muted: #b4b4c4;
+    --line: #565869;
+    --input: #40414f;
+    --accent: #ececf1;
+    --user: #7aa2f7;
+    --tiny: #c4b5fd;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 ui-sans-serif, system-ui, sans-serif;
+  }
+  button, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  #app { display: grid; grid-template-columns: 260px minmax(0, 1fr); height: 100%; }
+  #sidebar {
+    background: var(--bar);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 8px;
+    gap: 8px;
+  }
+  #newChat, .side-btn, .flag, #soundBtn, .tool {
+    background: transparent;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+    text-align: left;
+  }
+  #newChat:hover, .conv:hover, .tool:hover, .flag:hover { background: #2b2c2f; }
+  #convList { overflow: auto; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .conv {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    border-radius: 6px;
+    padding: 2px;
+  }
+  .conv.active { background: #343541; }
+  .conv .open {
+    flex: 1; border: 0; background: transparent; text-align: left; padding: 8px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .conv .x { border: 0; background: transparent; color: var(--muted); padding: 8px; }
+  #sideFoot { display: flex; flex-direction: column; gap: 8px; }
+  .row-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+  #stamp { color: var(--muted); font-size: 12px; word-break: break-all; }
+  #main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0; flex: 1; }
+  #menuBtn { display: none; }
+  #modelLine { color: var(--muted); font-size: 13px; flex-basis: 100%; }
+  .tool[aria-pressed="true"] { background: #ececf1; color: #202123; }
+  #thread { flex: 1; overflow: auto; }
+  .msg { padding: 22px 16px; }
+  .msg.assistant { background: var(--stripe); }
+  .msg .inner { max-width: 48rem; margin: 0 auto; display: flex; gap: 14px; }
+  .avatar {
+    width: 30px; height: 30px; border-radius: 2px; flex: none;
+    display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  }
+  .msg.user .avatar { background: var(--user); color: #111; }
+  .msg.assistant .avatar { background: var(--accent); color: #202123; }
+  .msg .body { white-space: pre-wrap; word-break: break-word; }
+  .tiny-note { margin: 10px 0 0; color: var(--tiny); font-size: 14px; }
+  #empty {
+    max-width: 40rem; margin: 12vh auto 0; text-align: center; padding: 16px;
+  }
+  #empty h2 { font-weight: 600; font-size: 32px; margin: 0 0 8px; }
+  #empty p { color: var(--muted); }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .examples button { border-radius: 8px; border: 1px solid var(--line); background: transparent; padding: 10px 12px; }
+  #banner, #crash, #kept {
+    margin: 8px 16px 0; padding: 8px 12px; border-radius: 8px; background: #3a3322; color: #f6e7c1;
+  }
+  #tiny {
+    margin: 8px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px;
+    background: #3a3b4a; min-width: 0; overflow: hidden;
+  }
+  #opinion, .tiny-note { overflow-wrap: anywhere; }
+  #tiny h2 { margin: 0 0 4px; font-size: 14px; color: var(--tiny); }
+  #opinion { margin: 0 0 8px; min-height: 1.4em; }
+  #stats { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 13px; }
+  #modeLine { margin: 6px 0 0; font-size: 13px; }
+  #offer { margin: 8px 0 0; }
+  #offer button { margin-left: 8px; }
+  #notices:empty { display: none; }
+  @media (min-width: 1100px) {
+    #main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        "head head"
+        "note note"
+        "thread tiny"
+        "compose tiny";
+    }
+    header { grid-area: head; }
+    #notices { grid-area: note; }
+    #thread { grid-area: thread; min-height: 0; }
+    #tiny { grid-area: tiny; align-self: end; margin: 12px 12px 16px 0; }
+    #composer { grid-area: compose; }
+  }
+  #composer { padding: 12px 16px 16px; }
+  #composer form {
+    max-width: 48rem; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end;
+    background: var(--input); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 8px 14px;
+  }
+  textarea {
+    flex: 1; resize: none; border: 0; background: transparent; outline: none;
+    max-height: 200px; min-height: 24px; padding: 6px 0;
+  }
+  #send, #stop {
+    border: 0; border-radius: 8px; background: var(--accent); color: #202123;
+    padding: 8px 12px; font-weight: 600;
+  }
+  #send:disabled { opacity: 0.4; }
+  .hint { max-width: 48rem; margin: 8px auto 0; color: var(--muted); font-size: 12px; text-align: center; }
+  #scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 4; }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid var(--user); outline-offset: 2px; }
+  @media (max-width: 959px) {
+    #app { grid-template-columns: 1fr; }
+    #menuBtn { display: inline-block; }
+    #sidebar {
+      position: fixed; z-index: 5; top: 0; bottom: 0; left: 0;
+      width: min(280px, 88vw); transform: translateX(-105%);
+    }
+    #sidebar.open { transform: none; }
+    #tiny { margin: 8px 10px 0; }
+    header h1 { flex-basis: auto; }
+  }
+  @media (max-width: 400px) {
+    .msg { padding: 16px 10px; }
+    #empty h2 { font-size: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <button id="newChat" type="button"></button>
+    <div id="convList"></div>
+    <div id="sideFoot">
+      <div class="row-btns">
+        <button id="exportBtn" class="side-btn" type="button"></button>
+        <button id="importBtn" class="side-btn" type="button"></button>
+        <input id="fileImport" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div id="stamp"></div>
+    </div>
+  </aside>
+  <div id="scrim" hidden></div>
+  <main id="main">
+    <header>
+      <button id="menuBtn" class="tool" type="button">☰</button>
+      <h1>Pocket Mind</h1>
+      <button id="autoBtn" class="tool" type="button"></button>
+      <button id="nightBtn" class="tool" type="button"></button>
+      <button id="nlseBtn" class="tool" type="button"></button>
+      <button id="debugBtn" class="tool" type="button"></button>
+      <button id="soundBtn" class="tool" type="button"></button>
+      <div class="row-btns" id="langs">
+        <button class="flag" type="button" data-lang="en-GB">EN</button>
+        <button class="flag" type="button" data-lang="de">DE</button>
+        <button class="flag" type="button" data-lang="es">ES</button>
+        <button class="flag" type="button" data-lang="fr">FR</button>
+      </div>
+      <div id="modelLine"></div>
+    </header>
+    <div id="notices">
+      <div id="banner" hidden></div>
+      <div id="crash" hidden></div>
+      <div id="kept" hidden></div>
+    </div>
+    <div id="thread"></div>
+    <section id="tiny">
+      <h2 id="tinyTitle"></h2>
+      <p id="opinion"></p>
+      <div id="stats"></div>
+      <p id="modeLine"></p>
+      <div id="offer" hidden></div>
+    </section>
+    <div id="composer">
+      <form id="form">
+        <label for="input" class="visually-hidden" id="inputLabel" style="position:absolute;left:-9999px"></label>
+        <textarea id="input" rows="1"></textarea>
+        <button id="stop" type="button" hidden></button>
+        <button id="send" type="submit"></button>
+      </form>
+      <p class="hint" id="hint"></p>
+    </div>
+  </main>
+</div>
+<script>
+/*PMNE_JS*/
+/*STATE_JS*/
+const STAMP = "/*STAMP*/";
+const WASM_B64 = "/*WASM_B64*/";
+
+const STR = {
+  "en-GB": {
+    new: "New chat", exp: "Export", imp: "Import", auto: "Auto", night: "Overnight",
+    nlse: "Neuralese", debug: "Debug", soundOn: "Sound on", soundOff: "Sound off",
+    placeholder: "Send a message", send: "Send", stop: "Stop",
+    emptyTitle: "Pocket Mind",
+    emptyBody: "A small chat model in this browser, and a tiny mind that learns from what you say.",
+    tiny: "Tiny mind", loading: "Downloading the small chat model",
+    ready: "Pretrained brain ready",
+    missing: "No WebGPU in this browser. The pretrained brain is off. The tiny mind still learns.",
+    failed: "The pretrained brain failed to start",
+    crash: "The last visit stopped on an error.",
+    reload: "A newer build is on the server. Reload this page.",
+    offerStall: "The tiny mind has stopped improving and can save a Neuralese note.",
+    offerPhrase: "This chat looks stuck. A Neuralese note is ready.",
+    kept: "A run was in progress when the page closed. Training was kept up to the last cycle.",
+    wake: "Wake lock is on. Leave this tab open.",
+    wakeNo: "This browser has no Wake Lock. The screen may sleep.",
+    loss: "Loss", hidden: "Hidden", memories: "Memories", steps: "Steps", saturated: "Saturated",
+    del: "Delete", menu: "Chats", cycle: "cycle",
+    ex: ["Explain what you can do here.", "Remember that I like short answers.", "I am stuck. What should we try?"]
+  },
+  de: {
+    new: "Neuer Chat", exp: "Exportieren", imp: "Importieren", auto: "Auto", night: "Über Nacht",
+    nlse: "Neuralese", debug: "Debug", soundOn: "Ton an", soundOff: "Ton aus",
+    placeholder: "Nachricht senden", send: "Senden", stop: "Stopp",
+    emptyTitle: "Pocket Mind",
+    emptyBody: "Ein kleines Chatmodell in diesem Browser, und ein winziger Geist, der aus dem Gespräch lernt.",
+    tiny: "Winziger Geist", loading: "Das kleine Chatmodell wird geladen",
+    ready: "Das vortrainierte Gehirn ist bereit",
+    missing: "Kein WebGPU in diesem Browser. Das vortrainierte Gehirn ist aus. Der winzige Geist lernt weiter.",
+    failed: "Das vortrainierte Gehirn konnte nicht starten",
+    crash: "Der letzte Besuch endete mit einem Fehler.",
+    reload: "Auf dem Server liegt ein neuerer Stand. Seite neu laden.",
+    offerStall: "Der winzige Geist kommt nicht weiter und kann eine Neuralese-Notiz speichern.",
+    offerPhrase: "Dieses Gespräch wirkt festgefahren. Eine Neuralese-Notiz liegt bereit.",
+    kept: "Ein Lauf war offen, als die Seite schloss. Das Training bis zum letzten Zyklus ist behalten.",
+    wake: "Die Wachhaltesperre ist an. Diesen Tab offen lassen.",
+    wakeNo: "Dieser Browser hat keine Wachhaltesperre. Der Bildschirm kann einschlafen.",
+    loss: "Verlust", hidden: "Hidden", memories: "Erinnerungen", steps: "Schritte", saturated: "Sättigung",
+    del: "Löschen", menu: "Chats", cycle: "Zyklus",
+    ex: ["Was kannst du hier?", "Merk dir, dass ich kurze Antworten mag.", "Ich stecke fest. Was sollen wir versuchen?"]
+  },
+  es: {
+    new: "Chat nuevo", exp: "Exportar", imp: "Importar", auto: "Auto", night: "Toda la noche",
+    nlse: "Neuralese", debug: "Depurar", soundOn: "Sonido", soundOff: "Sin sonido",
+    placeholder: "Escribe un mensaje", send: "Enviar", stop: "Parar",
+    emptyTitle: "Pocket Mind",
+    emptyBody: "Un modelo pequeño en este navegador, y una mente minúscula que aprende de lo que dices.",
+    tiny: "Mente minúscula", loading: "Descargando el modelo pequeño",
+    ready: "El cerebro preentrenado está listo",
+    missing: "Este navegador no tiene WebGPU. El cerebro preentrenado está apagado. La mente minúscula sigue aprendiendo.",
+    failed: "El cerebro preentrenado no arrancó",
+    crash: "La visita anterior se detuvo por un error.",
+    reload: "Hay una versión más nueva en el servidor. Recarga la página.",
+    offerStall: "La mente minúscula dejó de mejorar y puede guardar una nota Neuralese.",
+    offerPhrase: "Esta charla parece atascada. Hay una nota Neuralese lista.",
+    kept: "Había un ciclo abierto al cerrar la página. El entrenamiento hasta el último ciclo se conservó.",
+    wake: "El bloqueo de pantalla está activo. Deja esta pestaña abierta.",
+    wakeNo: "Este navegador no tiene bloqueo de pantalla. La pantalla puede apagarse.",
+    loss: "Pérdida", hidden: "Hidden", memories: "Recuerdos", steps: "Pasos", saturated: "Saturación",
+    del: "Borrar", menu: "Chats", cycle: "ciclo",
+    ex: ["Explica qué puedes hacer aquí.", "Recuerda que prefiero respuestas cortas.", "Estoy atascado. ¿Qué probamos?"]
+  },
+  fr: {
+    new: "Nouveau chat", exp: "Exporter", imp: "Importer", auto: "Auto", night: "Toute la nuit",
+    nlse: "Neuralese", debug: "Debug", soundOn: "Son", soundOff: "Son coupé",
+    placeholder: "Écrire un message", send: "Envoyer", stop: "Arrêter",
+    emptyTitle: "Pocket Mind",
+    emptyBody: "Un petit modèle dans ce navigateur, et un esprit minuscule qui apprend de vos phrases.",
+    tiny: "Esprit minuscule", loading: "Téléchargement du petit modèle",
+    ready: "Le cerveau préentraîné est prêt",
+    missing: "Pas de WebGPU dans ce navigateur. Le cerveau préentraîné est arrêté. L'esprit minuscule apprend encore.",
+    failed: "Le cerveau préentraîné n'a pas démarré",
+    crash: "La visite précédente s'est arrêtée sur une erreur.",
+    reload: "Une version plus récente est sur le serveur. Rechargez la page.",
+    offerStall: "L'esprit minuscule n'avance plus et peut enregistrer une note Neuralese.",
+    offerPhrase: "Cette conversation semble bloquée. Une note Neuralese est prête.",
+    kept: "Un cycle était en cours à la fermeture. L'entraînement jusqu'au dernier cycle est gardé.",
+    wake: "Le verrou d'écran est actif. Laissez cet onglet ouvert.",
+    wakeNo: "Ce navigateur n'a pas de verrou d'écran. L'écran peut s'éteindre.",
+    loss: "Perte", hidden: "Hidden", memories: "Souvenirs", steps: "Pas", saturated: "Saturé",
+    del: "Supprimer", menu: "Discussions", cycle: "cycle",
+    ex: ["Explique ce que tu peux faire ici.", "Retiens que je préfère des réponses courtes.", "Je suis bloqué. Qu'est-ce qu'on essaie ?"]
+  }
+};
+
+const $ = (id) => document.getElementById(id);
+const DESKTOP_MODEL = "SmolLM2-360M-Instruct-q4f16_1-MLC";
+const MOBILE_MODEL = "SmolLM2-135M-Instruct-q0f16-MLC";
+
+let ada = null;
+let engine = null;
+let state = emptyState(STAMP);
+let mode = "off";
+let timer = null;
+let wakeLock = null;
+let busy = false;
+let stopGen = false;
+let selfEmitted = false;
+let cycleN = 0;
+let lastCrash = [];
+let fps = 0;
+let audioCtx = null;
+let modelLabel = "";
+
+function t(key) {
+  const pack = STR[state.settings.lang] || STR["en-GB"];
+  return pack[key];
+}
+function mem() { return new Uint8Array(ada.memory.buffer); }
+function encodeText(s) {
+  const bytes = new TextEncoder().encode(s);
+  const cap = ada.pm_text_cap();
+  const n = Math.min(bytes.length, cap);
+  mem().set(bytes.subarray(0, n), ada.pm_text_ptr());
+  return n;
+}
+function readBuf(ptr, n) {
+  return new TextDecoder().decode(mem().slice(ptr, ptr + n));
+}
+
+function blip() {
+  if (!state.settings.sound) return;
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  if (!audioCtx) audioCtx = new Ctx();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.frequency.value = 660;
+  gain.gain.value = 0.04;
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.04);
+}
+
+function show(id, text) {
+  const el = $(id);
+  if (!text) { el.hidden = true; el.textContent = ""; return; }
+  el.hidden = false;
+  el.textContent = text;
+}
+
+function applyChrome() {
+  document.documentElement.lang = state.settings.lang;
+  $("newChat").textContent = "+  " + t("new");
+  $("exportBtn").textContent = t("exp");
+  $("importBtn").textContent = t("imp");
+  $("autoBtn").textContent = t("auto");
+  $("nightBtn").textContent = t("night");
+  $("nlseBtn").textContent = t("nlse");
+  $("debugBtn").textContent = t("debug");
+  $("soundBtn").textContent = state.settings.sound ? t("soundOn") : t("soundOff");
+  $("soundBtn").setAttribute("aria-pressed", state.settings.sound ? "true" : "false");
+  $("autoBtn").setAttribute("aria-pressed", mode === "auto" ? "true" : "false");
+  $("nightBtn").setAttribute("aria-pressed", mode === "overnight" ? "true" : "false");
+  $("input").placeholder = t("placeholder");
+  $("inputLabel").textContent = t("placeholder");
+  $("send").textContent = t("send");
+  $("stop").textContent = t("stop");
+  $("tinyTitle").textContent = t("tiny");
+  $("menuBtn").setAttribute("aria-label", t("menu"));
+  $("hint").textContent = "F9 · " + t("nlse");
+  $("stamp").textContent = STAMP;
+  document.querySelectorAll(".flag").forEach((b) => {
+    b.setAttribute("aria-pressed", b.dataset.lang === state.settings.lang ? "true" : "false");
+  });
+  renderStats();
+  renderThread();
+  renderList();
+}
+
+function active() {
+  return state.conversations.find((c) => c.id === state.activeId) || null;
+}
+
+function ensureChat() {
+  let conv = active();
+  if (conv) return conv;
+  conv = { id: "c" + Date.now().toString(36), title: t("new"), messages: [] };
+  state.conversations.unshift(conv);
+  state.activeId = conv.id;
+  return conv;
+}
+
+function renderList() {
+  const list = $("convList");
+  list.replaceChildren();
+  for (const c of state.conversations) {
+    const row = document.createElement("div");
+    row.className = "conv" + (c.id === state.activeId ? " active" : "");
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "open";
+    open.textContent = c.title || t("new");
+    open.addEventListener("click", () => {
+      state.activeId = c.id;
+      $("sidebar").classList.remove("open");
+      $("scrim").hidden = true;
+      applyChrome();
+      save();
+    });
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "x";
+    del.textContent = "×";
+    del.setAttribute("aria-label", t("del"));
+    del.addEventListener("click", () => {
+      state.conversations = state.conversations.filter((x) => x.id !== c.id);
+      if (state.activeId === c.id) state.activeId = state.conversations[0] ? state.conversations[0].id : null;
+      applyChrome();
+      save();
+    });
+    row.append(open, del);
+    list.append(row);
+  }
+}
+
+function renderThread() {
+  const thread = $("thread");
+  thread.replaceChildren();
+  const conv = active();
+  if (!conv || conv.messages.length === 0) {
+    const box = document.createElement("div");
+    box.id = "empty";
+    const h = document.createElement("h2");
+    h.textContent = t("emptyTitle");
+    const p = document.createElement("p");
+    p.textContent = t("emptyBody");
+    const ex = document.createElement("div");
+    ex.className = "examples";
+    for (const sample of t("ex")) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = sample;
+      b.addEventListener("click", () => { $("input").value = sample; send(); });
+      ex.append(b);
+    }
+    box.append(h, p, ex);
+    thread.append(box);
+    return;
+  }
+  for (const m of conv.messages) {
+    const row = document.createElement("article");
+    row.className = "msg " + m.role;
+    const inner = document.createElement("div");
+    inner.className = "inner";
+    const av = document.createElement("div");
+    av.className = "avatar";
+    av.textContent = m.role === "user" ? "Y" : "P";
+    const col = document.createElement("div");
+    const body = document.createElement("div");
+    body.className = "body";
+    body.textContent = m.text;
+    col.append(body);
+    if (m.tiny) {
+      const note = document.createElement("p");
+      note.className = "tiny-note";
+      note.textContent = t("tiny") + ": " + m.tiny;
+      col.append(note);
+    }
+    inner.append(av, col);
+    row.append(inner);
+    thread.append(row);
+  }
+  thread.scrollTop = thread.scrollHeight;
+}
+
+function renderStats() {
+  if (!ada) return;
+  const box = $("stats");
+  const loss = ada.pm_query(1);
+  const items = [
+    [t("loss"), (loss / 1000).toFixed(3)],
+    [t("hidden"), ada.pm_query(2) + " / 16"],
+    [t("memories"), String(ada.pm_query(3))],
+    [t("steps"), String(ada.pm_query(0))],
+    [t("saturated"), String(ada.pm_query(4))]
+  ];
+  box.replaceChildren();
+  for (const [k, v] of items) {
+    const d = document.createElement("div");
+    d.textContent = k + " " + v;
+    box.append(d);
+  }
+  const code = ada.pm_judge();
+  const offer = $("offer");
+  offer.replaceChildren();
+  if (code === 3 || code === 4) {
+    offer.hidden = false;
+    const span = document.createElement("span");
+    span.textContent = code === 4 ? t("offerPhrase") : t("offerStall");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "tool";
+    b.textContent = t("nlse");
+    b.addEventListener("click", () => downloadNeuralese(code === 4 ? "phrase" : "offered"));
+    offer.append(span, b);
+  } else {
+    offer.hidden = true;
+  }
+}
+
+function learnText(text, role) {
+  const n = encodeText(text);
+  if (n <= 0) return "";
+  ada.pm_observe(n);
+  ada.pm_note(n, role);
+  ada.pm_train(Math.min(n, 64));
+  const g = ada.pm_generate(64);
+  const opinion = g > 0 ? readBuf(ada.pm_text_ptr(), g) : "";
+  $("opinion").textContent = opinion;
+  renderStats();
+  return opinion;
+}
+
+function memoryLines(limit) {
+  const lines = [];
+  for (let i = 1; i <= 24 && lines.length < limit; i++) {
+    const n = ada.pm_memory_text(i);
+    if (n > 0) lines.push(readBuf(ada.pm_text_ptr(), n));
+  }
+  return lines;
+}
+
+function systemText() {
+  const memW = ada.pm_query(6);
+  const tinyW = ada.pm_query(8);
+  const brief = ada.pm_query(9);
+  const parts = ["You are Pocket Mind, a small companion running in the browser. Be concrete."];
+  if (brief >= 60) parts.push("Keep the reply short.");
+  const notes = memoryLines(Math.max(0, Math.min(6, Math.round(memW / 15))));
+  if (notes.length) parts.push("Worth keeping:\n" + notes.map((s) => "- " + s).join("\n"));
+  const opinion = $("opinion").textContent;
+  if (tinyW >= 25 && opinion) parts.push("The tiny mind's latest fragment: " + opinion);
+  parts.push("If the conversation is going nowhere, say that a Neuralese note can be saved.");
+  return parts.join("\n\n");
+}
+
+function promptMessages(conv) {
+  const rec = ada.pm_query(7);
+  const turns = Math.max(2, Math.min(16, Math.round(rec / 8)));
+  const recent = conv.messages.slice(-turns).map((m) => ({ role: m.role, content: m.text }));
+  return [{ role: "system", content: systemText() }, ...recent];
+}
+
+async function send() {
+  const text = $("input").value.trim();
+  if (!text || busy || !ada) return;
+  busy = true;
+  $("send").disabled = true;
+  $("input").value = "";
+  blip();
+  const conv = ensureChat();
+  if (conv.messages.length === 0) conv.title = text.slice(0, 42);
+  conv.messages.push({ role: "user", text, at: Date.now() });
+  const opinion = learnText(text, 0);
+  const messages = engine ? promptMessages(conv) : null;
+  const reply = { role: "assistant", text: "…", tiny: opinion, at: Date.now() };
+  conv.messages.push(reply);
+  renderThread();
+  renderList();
+  if (!engine) {
+    reply.text = $("modelLine").textContent || t("missing");
+    renderThread();
+    busy = false;
+    $("send").disabled = false;
+    save();
+    return;
+  }
+  $("stop").hidden = false;
+  stopGen = false;
+  try {
+    const result = await engine.chat.completions.create({
+      messages,
+      temperature: 0.7,
+      max_tokens: ada.pm_query(9) >= 70 ? 220 : 480,
+      stream: true
+    });
+    let all = "";
+    if (result && typeof result[Symbol.asyncIterator] === "function") {
+      for await (const chunk of result) {
+        if (stopGen) break;
+        const delta = chunk.choices && chunk.choices[0] && chunk.choices[0].delta
+          ? (chunk.choices[0].delta.content || "") : "";
+        if (!delta) continue;
+        all += delta;
+        reply.text = all;
+        const bodies = document.querySelectorAll(".msg.assistant .body");
+        const last = bodies[bodies.length - 1];
+        if (last) last.textContent = all;
+      }
+    } else if (result && result.choices && result.choices[0].message) {
+      all = result.choices[0].message.content || "";
+      reply.text = all;
+    }
+    if (!reply.text) reply.text = "…";
+    learnText(reply.text, 1);
+  } catch (err) {
+    reply.text = t("failed") + ": " + (err && err.message ? err.message : String(err));
+  }
+  $("stop").hidden = true;
+  busy = false;
+  $("send").disabled = false;
+  renderThread();
+  renderStats();
+  save();
+}
+
+function snapshotCore() {
+  const n = ada.pm_export_state();
+  state.coreB64 = bytesToB64(mem().slice(ada.pm_state_ptr(), ada.pm_state_ptr() + n));
+  state.stamp = STAMP;
+  state.checkpoint = mode === "off" ? state.checkpoint : { mode, cycle: cycleN, at: Date.now() };
+}
+
+async function db() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open("pocket-mind", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("kv");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function save() {
+  if (!ada) return;
+  snapshotCore();
+  const handle = await db();
+  await new Promise((resolve, reject) => {
+    const tx = handle.transaction("kv", "readwrite");
+    tx.objectStore("kv").put(state, "state");
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+  handle.close();
+}
+async function loadState() {
+  const handle = await db();
+  const stored = await new Promise((resolve, reject) => {
+    const tx = handle.transaction("kv", "readonly");
+    const req = tx.objectStore("kv").get("state");
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+  handle.close();
+  if (!stored) return;
+  const parsed = parseState(JSON.stringify(stored));
+  state = parsed;
+  if (state.coreB64) {
+    const bytes = b64ToBytes(state.coreB64);
+    if (bytes.length === ada.pm_state_bytes()) {
+      mem().set(bytes, ada.pm_state_ptr());
+      if (ada.pm_import_state() !== 0) ada.pm_init(1);
+    }
+  }
+}
+
+function downloadBlob(name, blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+function downloadNeuralese(reason) {
+  const nlseLen = ada.pm_write_nlse();
+  if (nlseLen < 40) return;
+  const nlse = mem().slice(ada.pm_nlse_ptr(), ada.pm_nlse_ptr() + nlseLen);
+  const glossLen = ada.pm_write_gloss();
+  const gloss = readBuf(ada.pm_gloss_ptr(), glossLen);
+  const text = buildPmne({ stamp: STAMP, reason, gloss, nlse });
+  downloadBlob("pocket-mind-" + reason + ".pmne", new Blob([text], { type: "text/plain" }));
+}
+
+function downloadDebug() {
+  const report = {
+    schema: "pocket-mind-debug",
+    stamp: STAMP,
+    settings: state.settings,
+    fps,
+    errors: state.errors,
+    crash: lastCrash,
+    webgpu: !!(navigator.gpu),
+    mode,
+    model: modelLabel
+  };
+  downloadBlob("pocket-mind-debug.json", new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
+}
+
+async function cycle(kind) {
+  if (!ada || busy) return;
+  const conv = active();
+  const recent = conv ? conv.messages.slice(-6) : [];
+  for (const m of recent) {
+    const n = encodeText(m.text.slice(0, 500));
+    if (n > 0) {
+      ada.pm_observe(n);
+      ada.pm_note(n, m.role === "user" ? 0 : 1);
+    }
+  }
+  const steps = kind === "overnight" ? 48 : 16;
+  if (recent.length === 0) {
+    const n = encodeText("hello pocket mind");
+    ada.pm_observe(n);
+  }
+  ada.pm_train(steps);
+  ada.pm_consolidate();
+  const g = ada.pm_generate(48);
+  if (g > 0) $("opinion").textContent = readBuf(ada.pm_text_ptr(), g);
+  cycleN += 1;
+  state.checkpoint = { mode: kind, cycle: cycleN, at: Date.now() };
+  const judge = ada.pm_judge();
+  if (!selfEmitted && (judge === 3 || judge === 4) && cycleN >= 2) {
+    selfEmitted = true;
+    downloadNeuralese(judge === 4 ? "phrase" : "stall");
+  }
+  renderStats();
+  const wake = kind === "overnight" ? (wakeLock ? t("wake") : t("wakeNo")) : "";
+  $("modeLine").textContent = t(kind === "overnight" ? "night" : "auto") + " · " + t("cycle") + " " + cycleN + (wake ? " · " + wake : "");
+  await save();
+}
+
+async function startMode(kind) {
+  if (mode === kind) {
+    await stopMode(true);
+    return;
+  }
+  if (mode !== "off") await stopMode(false);
+  mode = kind;
+  selfEmitted = false;
+  cycleN = state.checkpoint && state.checkpoint.mode === kind ? state.checkpoint.cycle : 0;
+  if (kind === "overnight" && navigator.wakeLock) {
+    try { wakeLock = await navigator.wakeLock.request("screen"); }
+    catch (err) { wakeLock = null; }
+  }
+  applyChrome();
+  await cycle(kind);
+  timer = setInterval(() => { cycle(kind); }, kind === "overnight" ? 1500 : 4000);
+}
+
+async function stopMode(download) {
+  if (timer) clearInterval(timer);
+  timer = null;
+  const was = mode;
+  mode = "off";
+  if (wakeLock) { try { await wakeLock.release(); } catch (e) { /* already released */ } }
+  wakeLock = null;
+  $("modeLine").textContent = "";
+  applyChrome();
+  if (download && was !== "off") downloadNeuralese(was === "overnight" ? "overnight-stop" : "auto-stop");
+  state.checkpoint = { mode: "off", cycle: cycleN, at: Date.now() };
+  await save();
+}
+
+async function bootModel() {
+  const narrow = Math.min(window.innerWidth, window.screen.width) < 800;
+  const ids = narrow
+    ? [MOBILE_MODEL, "SmolLM2-135M-Instruct-q0f32-MLC"]
+    : [DESKTOP_MODEL, "SmolLM2-360M-Instruct-q4f32_1-MLC"];
+  if (!navigator.gpu) {
+    modelLabel = "";
+    $("modelLine").textContent = t("missing");
+    return;
+  }
+  let lastErr = "";
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    $("modelLine").textContent = t("loading") + "…";
+    try {
+      const mod = await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm");
+      engine = await mod.CreateMLCEngine(id, {
+        initProgressCallback(p) {
+          const pct = Math.round((p.progress || 0) * 100);
+          $("modelLine").textContent = t("loading") + " · " + id + " " + pct + "%";
+        }
+      });
+      modelLabel = id;
+      const note = i === 0 ? "" : " (f32, this browser has no f16 shaders)";
+      $("modelLine").textContent = t("ready") + " · " + id + note;
+      return;
+    } catch (err) {
+      engine = null;
+      lastErr = err && err.message ? err.message : String(err);
+      const f16 = /shader-f16|f16/i.test(lastErr);
+      if (!(f16 && i + 1 < ids.length)) break;
+      $("modelLine").textContent = "f16 shaders missing, trying " + ids[i + 1];
+    }
+  }
+  modelLabel = "";
+  $("modelLine").textContent = t("failed") + ": " + lastErr;
+}
+
+function versionUrl() {
+  if (location.hostname.endsWith("githack.com")) {
+    const parts = location.pathname.split("/").filter(Boolean);
+    if (parts.length >= 4) {
+      const rev = parts.slice(2, -1).join("/");
+      return "https://raw.githubusercontent.com/" + parts[0] + "/" + parts[1] + "/" + rev + "/version.txt";
+    }
+  }
+  return "version.txt";
+}
+
+async function checkVersion() {
+  try {
+    const res = await fetch(versionUrl(), { cache: "no-store" });
+    if (!res.ok) return;
+    const remote = (await res.text()).trim();
+    if (remote && remote !== STAMP) show("banner", t("reload"));
+  } catch (e) { /* local file or offline: the page still runs */ }
+}
+
+function tickFps(now) {
+  tickFps.n = (tickFps.n || 0) + 1;
+  if (!tickFps.t) tickFps.t = now;
+  if (now - tickFps.t >= 1000) {
+    fps = tickFps.n;
+    tickFps.n = 0;
+    tickFps.t = now;
+  }
+  requestAnimationFrame(tickFps);
+}
+
+async function main() {
+  let compiled;
+  try {
+    const raw = atob(WASM_B64);
+    const bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    compiled = await WebAssembly.instantiate(bytes);
+  } catch (err) {
+    $("modelLine").textContent = "Wasm: " + (err && err.message ? err.message : String(err));
+    return;
+  }
+  ada = compiled.instance.exports;
+  if (typeof ada.pm_init !== "function" || !ada.memory) {
+    $("modelLine").textContent = "Wasm exports missing";
+    return;
+  }
+  ada.pm_init(1);
+  try { await loadState(); }
+  catch (err) { show("banner", String(err && err.message ? err.message : err)); }
+  if (ada.pm_ready() !== 1) ada.pm_init(1);
+  if (state.errors && state.errors.length) {
+    lastCrash = state.errors.slice();
+    state.errors = [];
+    show("crash", t("crash") + " " + lastCrash[0]);
+  }
+  if (state.checkpoint && state.checkpoint.mode && state.checkpoint.mode !== "off") {
+    show("kept", t("kept"));
+  }
+  applyChrome();
+  requestAnimationFrame(tickFps);
+  checkVersion();
+  bootModel();
+}
+
+$("form").addEventListener("submit", (e) => { e.preventDefault(); send(); });
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$("stop").addEventListener("click", () => {
+  stopGen = true;
+  if (engine && engine.interruptGenerate) engine.interruptGenerate();
+});
+$("newChat").addEventListener("click", () => {
+  const conv = { id: "c" + Date.now().toString(36), title: t("new"), messages: [] };
+  state.conversations.unshift(conv);
+  state.activeId = conv.id;
+  $("sidebar").classList.remove("open");
+  $("scrim").hidden = true;
+  applyChrome();
+  save();
+});
+$("autoBtn").addEventListener("click", () => startMode("auto"));
+$("nightBtn").addEventListener("click", () => startMode("overnight"));
+$("nlseBtn").addEventListener("click", () => downloadNeuralese("f9"));
+$("debugBtn").addEventListener("click", () => downloadDebug());
+$("exportBtn").addEventListener("click", async () => {
+  await save();
+  downloadBlob("pocket-mind-state.json", new Blob([serializeState(state)], { type: "application/json" }));
+});
+$("importBtn").addEventListener("click", () => $("fileImport").click());
+$("fileImport").addEventListener("change", async () => {
+  const file = $("fileImport").files && $("fileImport").files[0];
+  $("fileImport").value = "";
+  if (!file) return;
+  try {
+    const next = parseState(await file.text());
+    state = next;
+    if (state.coreB64) {
+      const bytes = b64ToBytes(state.coreB64);
+      if (bytes.length !== ada.pm_state_bytes()) throw new Error("core");
+      mem().set(bytes, ada.pm_state_ptr());
+      if (ada.pm_import_state() !== 0) throw new Error("core");
+    }
+    applyChrome();
+    await save();
+  } catch (err) {
+    show("banner", String(err && err.message ? err.message : err));
+  }
+});
+$("soundBtn").addEventListener("click", () => {
+  state.settings.sound = !state.settings.sound;
+  applyChrome();
+  save();
+});
+document.querySelectorAll(".flag").forEach((b) => {
+  b.addEventListener("click", () => {
+    state.settings.lang = b.dataset.lang;
+    applyChrome();
+    save();
+  });
+});
+$("menuBtn").addEventListener("click", () => {
+  $("sidebar").classList.toggle("open");
+  $("scrim").hidden = !$("sidebar").classList.contains("open");
+});
+$("scrim").addEventListener("click", () => {
+  $("sidebar").classList.remove("open");
+  $("scrim").hidden = true;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "F9") {
+    e.preventDefault();
+    downloadNeuralese("f9");
+  }
+});
+window.addEventListener("error", (e) => {
+  state.errors.push(String(e.message || "error"));
+  save();
+});
+document.addEventListener("visibilitychange", async () => {
+  if (mode === "overnight" && document.visibilityState === "visible" && navigator.wakeLock) {
+    try { wakeLock = await navigator.wakeLock.request("screen"); } catch (err) { wakeLock = null; }
+  }
+});
+window.addEventListener("beforeunload", (e) => {
+  if (mode !== "off") e.preventDefault();
+});
+window.addEventListener("pagehide", () => { save(); });
+
+main();
+</script>
+</body>
+</html>

@@ -1,2 +1,64 @@
-# pocket-mind
-Browser AI you can chat with: pretrained small model plus its own tiny model that grows overnight. Runs locally via WebGPU, served by githack, emits Neuralese files.
+# Pocket Mind
+
+A chat you run in your own browser: a small pretrained model on WebGPU, and a tiny mind that learns from the conversation. No server and no account. The page is static files. The tiny mind, its memory and the Neuralese writer are plain Ada compiled to WebAssembly.
+
+**Open the branch build:** https://raw.githack.com/RobertBoettcherSF/pocket-mind/cursor/pocket-mind-browser-0600/index.html
+
+The commit-pinned page (the one to keep) is printed by the build as the stamp and is listed in the pull request. Prefer `https://rawcdn.githack.com/RobertBoettcherSF/pocket-mind/<commit>/index.html` when a link must not move.
+
+This page, the Ada, and this README were written by an AI assistant (Grok) for Robert Boettcher. It is not his own wording.
+
+## Use it
+
+Open the link above in Chrome or Edge on a computer with WebGPU. The first visit downloads a small chat model (about 200 MB on a desktop, the 135M model on a narrow screen) and the browser caches it. Later visits start from that cache.
+
+Type in the box at the bottom. Enter sends. The pretrained reply is the main column. The tiny mind's own fragment sits under that reply and in the panel on the right (under the conversation on a phone). Its loss, hidden width, memories and steps update as it trains.
+
+| Control | What it does |
+| --- | --- |
+| Auto | Short training cycles while the tab is open. Press again to stop and download a Neuralese file. |
+| Overnight | A longer run for a laptop you leave on. It asks the browser to keep the screen awake (Wake Lock). Press again to stop and download. Progress is saved after every cycle. |
+| Neuralese, or F9 | Download a Neuralese file now. On a phone, use the button. |
+| Debug | Download a short JSON report: settings, frames per second, errors. |
+| Export / Import | Move the whole state (chats, tiny-mind weights, memories) between a laptop and a phone. |
+| EN DE ES FR | The chrome language. The chat itself stays in the language you type. |
+| Sound | A short tone on send. |
+
+If the browser has no WebGPU, the page says so. The tiny mind still learns and the buttons still work.
+
+The tiny mind may offer a Neuralese file when a message says the chat is stuck (`stuck`, `nowhere`, `confused`, `huh`) or when its loss stops falling during Auto or Overnight. Stopping Auto or Overnight always downloads one.
+
+Chats, weights and the last cycle are kept in IndexedDB on this browser. Export writes `pocket-mind-state.json` for the other device. Import replaces the state here.
+
+## Neuralese
+
+The download is a PMNE file: a short gloss a person can read, then a base64 NLSE v1 message. NLSE is the format from [neuralese-ada](https://github.com/RobertBoettcherSF/neuralese-ada). Details and how to extract the payload for `neuralese stats` are in [docs/FORMAT.md](docs/FORMAT.md).
+
+## Build and test
+
+From a fresh clone, with GNAT 12.3 (`gnatmake` or `gnatmake-12`) on `PATH`:
+
+```
+./run-tests.sh
+```
+
+That compiles the native smoke with checks and warnings as errors, checks the NLSE sample, checks the PMNE and state files, and checks that the committed WebAssembly hash matches the native hash. The last line is `smoke ok`.
+
+The WebAssembly build needs AdaWebPack 24 once, and only if you want to rebuild the page. `build.sh` does not download it.
+
+```
+sh tools/get-toolchain.sh
+./build.sh
+```
+
+`tools/get-toolchain.sh` is the opt-in download into `~/toolchains/adawebpack-24`. The page instantiates the wasm module from bytes inside `index.html`, so a host that serves `.wasm` as `application/octet-stream` (githack often does) still runs it.
+
+## Limits
+
+- The pretrained brain is SmolLM2-360M on a wide screen and SmolLM2-135M on a narrow one, via [WebLLM](https://github.com/mlc-ai/web-llm) 0.2.89 from jsDelivr. It needs WebGPU. If the device has WebGPU but no f16 shaders, the page says so and loads the f32 build of the same model. This repository does not contain the weights. A software WebGPU device can load the model and still be too slow to emit a token; Stop ends that attempt.
+- The tiny mind is a character network with 16 hidden units. It grows from 4 units as it trains. It is not a chat model. Early on, its line is fragments, and the loss number falling is the sign that it is learning.
+- Overnight keeps the screen on only when the browser allows Wake Lock. A sleeping laptop still pauses the tab. The last finished cycle is in IndexedDB.
+- GNAT 14 and GNAT 12 cannot both be installed from Ubuntu packages at once. This tree was checked with GNAT 12.4 (`gnatmake-12`) and with AdaWebPack's llvm-gcc 14 for the wasm object. Robert's laptop GNAT 12.3 is the run that counts.
+- There is no account, no server, and no key in this repo.
+
+MIT License, © 2026 Sternenfisch.
