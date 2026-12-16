@@ -25,8 +25,19 @@ Type in the box at the bottom. Enter sends. The pretrained reply is the main col
 | Export / Import | Move the whole state (chats, tiny-mind weights, memories) between a laptop and a phone. |
 | EN DE ES FR | The chrome language. The chat itself stays in the language you type. |
 | Sound | A short tone on send. |
+| Thumbs | On a real pretrained reply. Press again to clear. |
 
 If the browser has no WebGPU, the page says so. The tiny mind still learns and the buttons still work.
+
+## Thumbs
+
+A reply that came from the pretrained model has a thumbs up and a thumbs down. The same thumb again clears the rating. The choice sits on that message, so it stays in IndexedDB and in an export file. Notices such as the GPU line and the downloading line are not replies, so they have no thumbs, and they stay in the chat history as before.
+
+The thumbs do not retrain the pretrained model. Up to two liked replies are copied into the next prompt as examples of answers he liked. The latest disliked reply is named there so the model can avoid that kind of answer.
+
+The tiny mind already took one training pass when the reply arrived, and a thumb cannot undo that pass. A like runs two more passes on that exchange. A dislike adds no further training, and Auto and Overnight skip that exchange. A like also raises the memory score, so the note is more likely to be kept.
+
+In a Neuralese gloss, a liked memory is marked `+` and a disliked memory is marked `-`. An unrated memory has no mark.
 
 The tiny mind may offer a Neuralese file when a message says the chat is stuck (`stuck`, `nowhere`, `confused`, `huh`) or when its loss stops falling during Auto or Overnight. Stopping Auto or Overnight always downloads one.
 

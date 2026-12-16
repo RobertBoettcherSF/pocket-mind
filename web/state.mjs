@@ -27,6 +27,10 @@ function checkMessage(m) {
   }
   if (typeof m.text !== "string") throw new Error("bad message text");
   if (m.tiny != null && typeof m.tiny !== "string") throw new Error("bad tiny note");
+  if (m.rating != null && m.rating !== "up" && m.rating !== "down") {
+    throw new Error("bad rating");
+  }
+  if (m.model != null && typeof m.model !== "boolean") throw new Error("bad model flag");
 }
 
 function checkConversation(c) {

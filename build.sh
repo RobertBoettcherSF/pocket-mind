@@ -54,7 +54,7 @@ EXPORTS="pm_init pm_ready pm_text_ptr pm_text_cap pm_observe pm_note pm_train \
 pm_consolidate pm_generate pm_query pm_judge pm_write_nlse pm_nlse_ptr \
 pm_nlse_len pm_nlse_at pm_nlse_check pm_write_gloss pm_gloss_ptr pm_gloss_len \
 pm_state_ptr pm_state_bytes pm_export_state pm_import_state pm_hash \
-pm_memory_score pm_memory_text"
+pm_memory_score pm_memory_text pm_mark"
 set --
 for E in $EXPORTS; do
   set -- "$@" "--export=$E"

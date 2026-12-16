@@ -23,6 +23,9 @@ package Pocket_API is
    function Note (Len : Integer; Role : Integer) return Integer
    with Export, Convention => C, External_Name => "pm_note";
 
+   function Mark (Len : Integer; Code : Integer) return Integer
+   with Export, Convention => C, External_Name => "pm_mark";
+
    function Train (Steps : Integer) return Integer
    with Export, Convention => C, External_Name => "pm_train";
 
@@ -61,6 +64,10 @@ package Pocket_API is
 
    function Gloss_Len return Integer
    with Export, Convention => C, External_Name => "pm_gloss_len";
+
+   function Gloss_Has (Ch : Integer) return Integer;
+
+   function Gloss_At (Index : Integer) return Integer;
 
    function State_Ptr return System.Address
    with Export, Convention => C, External_Name => "pm_state_ptr";

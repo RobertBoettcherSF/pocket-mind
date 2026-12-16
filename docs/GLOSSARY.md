@@ -11,6 +11,7 @@ One name for each idea. The identifier is what the code, the files and the Engli
 | Loss | Training loss in milli-nats | `loss_milli` |
 | Memory | One scored note kept from the chat | `memory` |
 | Score | How worth keeping a memory is, from 0 to 10000 | `score` |
+| Rating | A thumb on a pretrained reply: up, down, or none | `rating` |
 | Prompt weight | Four integers that steer how much memory, recency, the tiny mind and brevity go into the chat prompt | `prompt` |
 | Neuralese | A downloaded note of what the run found important | `neuralese` |
 | NLSE | The binary latent message, format version 1 from neuralese-ada | `NLSE` |

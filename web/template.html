@@ -87,6 +87,12 @@
   .msg.assistant .avatar { background: var(--accent); color: #202123; }
   .msg .body { white-space: pre-wrap; word-break: break-word; }
   .tiny-note { margin: 10px 0 0; color: var(--tiny); font-size: 14px; }
+  .rates { display: flex; gap: 6px; margin-top: 8px; }
+  .thumb {
+    border: 1px solid var(--line); background: transparent; border-radius: 6px;
+    min-width: 40px; min-height: 32px; padding: 4px 8px; font-size: 16px; line-height: 1;
+  }
+  .thumb[aria-pressed="true"] { background: var(--accent); color: #202123; border-color: var(--accent); }
   #empty {
     max-width: 40rem; margin: 12vh auto 0; text-align: center; padding: 16px;
   }
@@ -230,6 +236,7 @@ const STR = {
     new: "New chat", exp: "Export", imp: "Import", auto: "Auto", night: "Overnight",
     nlse: "Neuralese", debug: "Debug", soundOn: "Sound on", soundOff: "Sound off",
     placeholder: "Send a message", send: "Send", stop: "Stop",
+    up: "Like this reply", down: "Dislike this reply",
     emptyTitle: "Pocket Mind",
     emptyBody: "A small chat model in this browser, and a tiny mind that learns from what you say.",
     tiny: "Tiny mind", loading: "Downloading the small chat model",
@@ -251,6 +258,7 @@ const STR = {
     new: "Neuer Chat", exp: "Exportieren", imp: "Importieren", auto: "Auto", night: "Über Nacht",
     nlse: "Neuralese", debug: "Debug", soundOn: "Ton an", soundOff: "Ton aus",
     placeholder: "Nachricht senden", send: "Senden", stop: "Stopp",
+    up: "Diese Antwort gefällt mir", down: "Diese Antwort gefällt mir nicht",
     emptyTitle: "Pocket Mind",
     emptyBody: "Ein kleines Chatmodell in diesem Browser, und ein winziger Geist, der aus dem Gespräch lernt.",
     tiny: "Winziger Geist", loading: "Das kleine Chatmodell wird geladen",
@@ -272,6 +280,7 @@ const STR = {
     new: "Chat nuevo", exp: "Exportar", imp: "Importar", auto: "Auto", night: "Toda la noche",
     nlse: "Neuralese", debug: "Depurar", soundOn: "Sonido", soundOff: "Sin sonido",
     placeholder: "Escribe un mensaje", send: "Enviar", stop: "Parar",
+    up: "Me gusta esta respuesta", down: "No me gusta esta respuesta",
     emptyTitle: "Pocket Mind",
     emptyBody: "Un modelo pequeño en este navegador, y una mente minúscula que aprende de lo que dices.",
     tiny: "Mente minúscula", loading: "Descargando el modelo pequeño",
@@ -293,6 +302,7 @@ const STR = {
     new: "Nouveau chat", exp: "Exporter", imp: "Importer", auto: "Auto", night: "Toute la nuit",
     nlse: "Neuralese", debug: "Debug", soundOn: "Son", soundOff: "Son coupé",
     placeholder: "Écrire un message", send: "Envoyer", stop: "Arrêter",
+    up: "J'aime cette réponse", down: "Je n'aime pas cette réponse",
     emptyTitle: "Pocket Mind",
     emptyBody: "Un petit modèle dans ce navigateur, et un esprit minuscule qui apprend de vos phrases.",
     tiny: "Esprit minuscule", loading: "Téléchargement du petit modèle",
@@ -444,8 +454,9 @@ function renderList() {
   }
 }
 
-function renderThread() {
+function renderThread(stick) {
   const thread = $("thread");
+  const keep = thread.scrollTop;
   thread.replaceChildren();
   const conv = active();
   if (!conv || conv.messages.length === 0) {
@@ -466,6 +477,7 @@ function renderThread() {
     }
     box.append(h, p, ex);
     thread.append(box);
+    thread.scrollTop = stick === false ? keep : thread.scrollHeight;
     return;
   }
   for (const m of conv.messages) {
@@ -487,11 +499,28 @@ function renderThread() {
       note.textContent = t("tiny") + ": " + m.tiny;
       col.append(note);
     }
+    if (m.model) {
+      const rates = document.createElement("div");
+      rates.className = "rates";
+      rates.append(thumbButton(m, "up", "👍"), thumbButton(m, "down", "👎"));
+      col.append(rates);
+    }
     inner.append(av, col);
     row.append(inner);
     thread.append(row);
   }
-  thread.scrollTop = thread.scrollHeight;
+  thread.scrollTop = stick === false ? keep : thread.scrollHeight;
+}
+
+function thumbButton(message, which, glyph) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "thumb";
+  b.textContent = glyph;
+  b.setAttribute("aria-label", t(which));
+  b.setAttribute("aria-pressed", message.rating === which ? "true" : "false");
+  b.addEventListener("click", () => rateMessage(message, which));
+  return b;
 }
 
 function renderStats() {
@@ -551,18 +580,81 @@ function memoryLines(limit) {
   return lines;
 }
 
+function clipText(s, n) {
+  const flat = String(s || "").replace(/\s+/g, " ").trim();
+  return flat.length > n ? flat.slice(0, n) + "…" : flat;
+}
+
+function preferenceBlock() {
+  const liked = [];
+  const disliked = [];
+  for (const c of state.conversations) {
+    for (let i = 0; i < c.messages.length; i++) {
+      const m = c.messages[i];
+      if (!m.model || m.role !== "assistant") continue;
+      const prev = i > 0 && c.messages[i - 1].role === "user" ? c.messages[i - 1].text : "";
+      if (m.rating === "up") liked.push({ q: prev, a: m.text });
+      else if (m.rating === "down") disliked.push(m.text);
+    }
+  }
+  const parts = [];
+  for (const ex of liked.slice(-2)) {
+    parts.push("He liked this reply. Prefer this kind of answer:\nUser: "
+      + clipText(ex.q, 160) + "\nAssistant: " + clipText(ex.a, 240));
+  }
+  for (const text of disliked.slice(-1)) {
+    parts.push("He disliked this reply. Do not imitate it:\n" + clipText(text, 200));
+  }
+  return parts.join("\n\n");
+}
+
 function systemText() {
   const memW = ada.pm_query(6);
   const tinyW = ada.pm_query(8);
   const brief = ada.pm_query(9);
   const parts = ["You are Pocket Mind, a small companion running in the browser. Be concrete."];
   if (brief >= 60) parts.push("Keep the reply short.");
+  const prefs = preferenceBlock();
+  if (prefs) parts.push(prefs);
   const notes = memoryLines(Math.max(0, Math.min(6, Math.round(memW / 15))));
   if (notes.length) parts.push("Worth keeping:\n" + notes.map((s) => "- " + s).join("\n"));
   const opinion = $("opinion").textContent;
   if (tinyW >= 25 && opinion) parts.push("The tiny mind's latest fragment: " + opinion);
   parts.push("If the conversation is going nowhere, say that a Neuralese note can be saved.");
   return parts.join("\n\n");
+}
+
+function markText(text, code) {
+  const n = encodeText(text);
+  if (n > 0) ada.pm_mark(n, code);
+}
+
+function applyMarks() {
+  if (!ada) return;
+  for (const c of state.conversations) {
+    for (const m of c.messages) {
+      if (!m.model || !m.rating) continue;
+      markText(m.text, m.rating === "up" ? 1 : 2);
+    }
+  }
+}
+
+function rateMessage(message, which) {
+  if (!message.model || busy) return;
+  message.rating = message.rating === which ? null : which;
+  markText(message.text, message.rating === "up" ? 1 : message.rating === "down" ? 2 : 0);
+  if (message.rating === "up") {
+    const conv = state.conversations.find((c) => c.messages.includes(message));
+    const index = conv ? conv.messages.indexOf(message) : -1;
+    const prev = index > 0 ? conv.messages[index - 1] : null;
+    for (let pass = 0; pass < 2; pass++) {
+      if (prev && prev.role === "user") learnText(prev.text, 0);
+      learnText(message.text, 1);
+    }
+  }
+  renderThread(false);
+  renderStats();
+  save();
 }
 
 function promptMessages(conv) {
@@ -622,8 +714,12 @@ async function send() {
       all = result.choices[0].message.content || "";
       reply.text = all;
     }
-    if (!reply.text) reply.text = "…";
-    learnText(reply.text, 1);
+    if (all.length > 0) {
+      reply.model = true;
+      learnText(reply.text, 1);
+    } else if (!reply.text) {
+      reply.text = "…";
+    }
   } catch (err) {
     reply.text = t("failed") + ": " + (err && err.message ? err.message : String(err));
   }
@@ -681,6 +777,7 @@ async function loadState() {
       if (ada.pm_import_state() !== 0) ada.pm_init(1);
     }
   }
+  applyMarks();
 }
 
 function downloadBlob(name, blob) {
@@ -718,15 +815,34 @@ function downloadDebug() {
   downloadBlob("pocket-mind-debug.json", new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
 }
 
+function replayMessages(messages) {
+  const out = [];
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i];
+    const next = messages[i + 1];
+    const pairDown = m.role === "user" && next && next.role === "assistant" && next.rating === "down";
+    if (pairDown || (m.role === "assistant" && m.rating === "down")) {
+      if (pairDown) i += 1;
+      continue;
+    }
+    const liked = m.rating === "up" || (m.role === "user" && next && next.role === "assistant" && next.rating === "up");
+    out.push(m);
+    if (liked) out.push(m);
+  }
+  return out;
+}
+
 async function cycle(kind) {
   if (!ada || busy) return;
   const conv = active();
-  const recent = conv ? conv.messages.slice(-6) : [];
+  const recent = replayMessages(conv ? conv.messages.slice(-8) : []);
   for (const m of recent) {
     const n = encodeText(m.text.slice(0, 500));
     if (n > 0) {
       ada.pm_observe(n);
       ada.pm_note(n, m.role === "user" ? 0 : 1);
+      if (m.model && m.rating === "up") ada.pm_mark(n, 1);
+      if (m.model && m.rating === "down") ada.pm_mark(n, 2);
     }
   }
   const steps = kind === "overnight" ? 48 : 16;
@@ -925,6 +1041,7 @@ $("fileImport").addEventListener("change", async () => {
       mem().set(bytes, ada.pm_state_ptr());
       if (ada.pm_import_state() !== 0) throw new Error("core");
     }
+    applyMarks();
     applyChrome();
     await save();
   } catch (err) {

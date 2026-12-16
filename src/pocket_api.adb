@@ -77,6 +77,21 @@ package body Pocket_API is
       return 0;
    end Note;
 
+   function Mark (Len : Integer; Code : Integer) return Integer is
+      Updated : Boolean;
+   begin
+      if not Is_Ready or else Len <= 0 or else Len > Pocket_Mind.Text_Cap
+        or else Code not in 0 .. 2
+      then
+         return -1;
+      end if;
+      Pocket_Mind.Brain.Set_Mark (W, Text (0 .. Len - 1), Code, Updated);
+      if Updated then
+         return 0;
+      end if;
+      return -1;
+   end Mark;
+
    function Train (Steps : Integer) return Integer is
    begin
       if not Is_Ready or else Steps < 0 then
@@ -173,6 +188,27 @@ package body Pocket_API is
      (Gloss (Gloss'First)'Address);
 
    function Gloss_Len return Integer is (Integer (Gloss_Length));
+
+   function Gloss_Has (Ch : Integer) return Integer is
+   begin
+      if Ch not in 0 .. 255 or else Gloss_Length = 0 then
+         return 0;
+      end if;
+      for I in 0 .. Gloss_Length - 1 loop
+         if Integer (Gloss (I)) = Ch then
+            return 1;
+         end if;
+      end loop;
+      return 0;
+   end Gloss_Has;
+
+   function Gloss_At (Index : Integer) return Integer is
+   begin
+      if Index < 0 or else Index >= Gloss_Length then
+         return -1;
+      end if;
+      return Integer (Gloss (Index));
+   end Gloss_At;
 
    function State_Ptr return System.Address is
      (State (State'First)'Address);

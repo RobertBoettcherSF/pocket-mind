@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2
+
+Thumbs on pretrained replies. A like is kept as an example for the next prompt and trained extra by the tiny mind. A dislike is named in the prompt, skipped by later tiny-mind training, and marked in the Neuralese gloss. The pretrained weights are not changed.
+
 ## 0.1
 
 First browser build. Chat page, a small WebGPU model, a tiny Ada network that trains in the tab, Auto and Overnight, Neuralese downloads, and IndexedDB with export and import.

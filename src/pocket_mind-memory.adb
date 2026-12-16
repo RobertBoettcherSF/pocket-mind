@@ -10,6 +10,7 @@ package body Pocket_Mind.Memory is
       S.Used := False;
       S.Role := 0;
       S.Score := 0;
+      S.Mark := 0;
       S.Len := 0;
       S.Text := [others => 0];
       S.Lat := [others => 0];
@@ -68,6 +69,7 @@ package body Pocket_Mind.Memory is
       Worst : Natural := 0;
       Worst_Score : Natural := Score_Max + 1;
       Sum   : Natural;
+      Kept  : Natural;
    begin
       if Data'Length = 0 then
          return;
@@ -109,11 +111,13 @@ package body Pocket_Mind.Memory is
          if Sum > Score_Max then
             Sum := Score_Max;
          end if;
+         Kept := B.Slots (Found).Mark;
          B.Slots (Found).Score := Score_Value (Sum);
          B.Slots (Found).Role := Draft.Role;
          B.Slots (Found).Len := Draft.Len;
          B.Slots (Found).Text := Draft.Text;
          B.Slots (Found).Lat := Draft.Lat;
+         B.Slots (Found).Mark := Kept;
          return;
       end if;
       if Free /= 0 then
@@ -123,6 +127,46 @@ package body Pocket_Mind.Memory is
       pragma Assert (Worst in Mem_Index);
       B.Slots (Worst) := Draft;
    end Note;
+
+   procedure Set_Mark
+     (B       : in out Bank;
+      Data    : Byte_Buf;
+      Mark    : Natural;
+      Updated : out Boolean)
+   is
+      Draft : Slot;
+      N     : Natural;
+      Sum   : Natural;
+   begin
+      Updated := False;
+      if Data'Length = 0 then
+         return;
+      end if;
+      Wipe (Draft);
+      Draft.Used := True;
+      N := Data'Length;
+      if N > Mem_Text then
+         N := Mem_Text;
+      end if;
+      Draft.Len := N;
+      for I in 1 .. N loop
+         Draft.Text (I) := Data (Data'First + I - 1);
+      end loop;
+      for I in Mem_Index loop
+         if Prefix_Same (B.Slots (I), Draft) then
+            B.Slots (I).Mark := Mark;
+            if Mark = 1 then
+               Sum := B.Slots (I).Score + 80;
+               if Sum > Score_Max then
+                  Sum := Score_Max;
+               end if;
+               B.Slots (I).Score := Score_Value (Sum);
+            end if;
+            Updated := True;
+            return;
+         end if;
+      end loop;
+   end Set_Mark;
 
    procedure Consolidate (B : in out Bank) is
       Next : Natural;
@@ -159,6 +203,9 @@ package body Pocket_Mind.Memory is
    function Slot_Role (B : Bank; Index : Natural) return Natural is
      (if Slot_Used (B, Index) then B.Slots (Index).Role else 0);
 
+   function Slot_Mark (B : Bank; Index : Natural) return Natural is
+     (if Slot_Used (B, Index) then B.Slots (Index).Mark else 0);
+
    function Slot_Len (B : Bank; Index : Natural) return Natural is
      (if Slot_Used (B, Index) then B.Slots (Index).Len else 0);
 
@@ -178,7 +225,7 @@ package body Pocket_Mind.Memory is
             Bytes.Put_U8 (Buf, Cursor, 0);
          end if;
          Bytes.Put_U8 (Buf, Cursor, U8 (B.Slots (I).Role));
-         Bytes.Put_U16 (Buf, Cursor, 0);
+         Bytes.Put_U16 (Buf, Cursor, U16 (B.Slots (I).Mark));
          Bytes.Put_U32 (Buf, Cursor, U32 (B.Slots (I).Score));
          Bytes.Put_U32 (Buf, Cursor, U32 (B.Slots (I).Len));
          for J in 1 .. Mem_Text loop
@@ -208,7 +255,7 @@ package body Pocket_Mind.Memory is
          Pad := Bytes.Get_U16 (Buf, Cursor);
          Score := Bytes.Get_U32 (Buf, Cursor);
          Len := Bytes.Get_U32 (Buf, Cursor);
-         if Pad /= 0 or else Used_B > 1 or else Role_B > 1
+         if Pad > 2 or else Used_B > 1 or else Role_B > 1
            or else Score > U32 (Score_Max) or else Len > U32 (Mem_Text)
          then
             OK := False;
@@ -216,6 +263,7 @@ package body Pocket_Mind.Memory is
          end if;
          B.Slots (I).Used := Used_B = 1;
          B.Slots (I).Role := Natural (Role_B);
+         B.Slots (I).Mark := Natural (Pad);
          B.Slots (I).Score := Score_Value (Score);
          B.Slots (I).Len := Natural (Len);
          for J in 1 .. Mem_Text loop

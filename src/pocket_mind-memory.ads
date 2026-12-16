@@ -14,6 +14,16 @@ package Pocket_Mind.Memory is
       Data : Byte_Buf;
       Lat  : Latent);
 
+   --  Mark is 0 none, 1 liked, 2 disliked. A repeat of the same note keeps
+   --  the mark already stored. Set_Mark changes it and, for a like, raises
+   --  the score. Updated is false when no slot shares the note's prefix.
+   procedure Set_Mark
+     (B       : in out Bank;
+      Data    : Byte_Buf;
+      Mark    : Natural;
+      Updated : out Boolean)
+   with Pre => Mark <= 2;
+
    procedure Consolidate (B : in out Bank);
 
    function Used_Count (B : Bank) return Natural;
@@ -23,6 +33,8 @@ package Pocket_Mind.Memory is
    function Slot_Score (B : Bank; Index : Natural) return Natural;
 
    function Slot_Role (B : Bank; Index : Natural) return Natural;
+
+   function Slot_Mark (B : Bank; Index : Natural) return Natural;
 
    function Slot_Len (B : Bank; Index : Natural) return Natural;
 
@@ -47,6 +59,7 @@ private
       Used  : Boolean := False;
       Role  : Natural := 0;
       Score : Score_Value := 0;
+      Mark  : Natural := 0;
       Len   : Natural := 0;
       Text  : Text_T := [others => 0];
       Lat   : Latent := [others => 0];

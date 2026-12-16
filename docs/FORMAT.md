@@ -16,7 +16,13 @@ gloss:
 
 `reason` is one word: `f9`, `auto-stop`, `overnight-stop`, `stall`, `phrase`, or `offered`.
 
-The gloss is plain text from the Ada core: training steps, loss in milli-nats, live hidden width, prompt weights, and each memory as a score, a role (`u` user or `a` assistant) and the note. Another program can read the gloss without knowing the vectors. The vectors are the memories' hidden states, or the current hidden state when there is no memory yet.
+The gloss is plain text from the Ada core: training steps, loss in milli-nats, live hidden width, prompt weights, and each memory as a score, an optional rating mark, a role (`u` user or `a` assistant) and the note. A liked memory is `+` and a disliked memory is `-`. An unrated memory has no mark. Another program can read the gloss without knowing the vectors. The vectors are the memories' hidden states, or the current hidden state when there is no memory yet.
+
+```
+- 140 + a: short answers are welcome
+- 90 - a: a reply he disliked
+- 100 a: an unrated note
+```
 
 ## NLSE payload
 

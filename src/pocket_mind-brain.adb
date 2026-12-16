@@ -79,6 +79,13 @@ package body Pocket_Mind.Brain is
       end loop;
    end Note;
 
+   procedure Set_Mark
+     (W : in out World; Data : Byte_Buf; Mark : Natural; Updated : out Boolean)
+   is
+   begin
+      Memory.Set_Mark (W.Mem, Data, Mark, Updated);
+   end Set_Mark;
+
    function Train (W : in out World; Steps : Natural) return Integer is
       Ran  : Natural := 0;
       Sum  : Long_Long_Integer := 0;
@@ -319,10 +326,18 @@ package body Pocket_Mind.Brain is
          if Memory.Slot_Used (W.Mem, I) then
             Add_Str (Buf, Cursor, "- ");
             Add_Nat (Buf, Cursor, Memory.Slot_Score (W.Mem, I));
+            Add_Char (Buf, Cursor, ' ');
+            if Memory.Slot_Mark (W.Mem, I) = 1 then
+               Add_Char (Buf, Cursor, '+');
+               Add_Char (Buf, Cursor, ' ');
+            elsif Memory.Slot_Mark (W.Mem, I) = 2 then
+               Add_Char (Buf, Cursor, '-');
+               Add_Char (Buf, Cursor, ' ');
+            end if;
             if Memory.Slot_Role (W.Mem, I) = 1 then
-               Add_Str (Buf, Cursor, " a: ");
+               Add_Str (Buf, Cursor, "a: ");
             else
-               Add_Str (Buf, Cursor, " u: ");
+               Add_Str (Buf, Cursor, "u: ");
             end if;
             for J in 1 .. Memory.Slot_Len (W.Mem, I) loop
                B := Natural (Memory.Slot_Byte (W.Mem, I, J));

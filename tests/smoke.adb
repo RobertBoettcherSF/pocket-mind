@@ -115,5 +115,36 @@ begin
    Pocket_API.Load_String ("I am stuck");
    pragma Assert (Pocket_API.Note (10, 0) = 0);
    pragma Assert (Pocket_API.Judge = 4);
+   declare
+      function Has (A, B, C : Character) return Boolean is
+         N : constant Integer := Pocket_API.Gloss_Len;
+      begin
+         if N < 3 then
+            return False;
+         end if;
+         for I in 0 .. N - 3 loop
+            if Character'Val (Pocket_API.Gloss_At (I)) = A
+              and then Character'Val (Pocket_API.Gloss_At (I + 1)) = B
+              and then Character'Val (Pocket_API.Gloss_At (I + 2)) = C
+            then
+               return True;
+            end if;
+         end loop;
+         return False;
+      end Has;
+   begin
+      Pocket_API.Load_String (Sample);
+      pragma Assert (Pocket_API.Mark (Sample'Length, 1) = 0);
+      pragma Assert (Pocket_API.Write_Gloss > 10);
+      pragma Assert (Has ('+', ' ', 'u'));
+      pragma Assert (Pocket_API.Mark (Sample'Length, 2) = 0);
+      pragma Assert (Pocket_API.Write_Gloss > 10);
+      pragma Assert (Has ('-', ' ', 'u'));
+      pragma Assert (not Has ('+', ' ', 'u'));
+      pragma Assert (Pocket_API.Mark (Sample'Length, 0) = 0);
+      pragma Assert (Pocket_API.Write_Gloss > 10);
+      pragma Assert (not Has ('+', ' ', 'u'));
+      pragma Assert (not Has ('-', ' ', 'u'));
+   end;
    Ada.Text_IO.Put_Line ("smoke ok");
 end Smoke;
