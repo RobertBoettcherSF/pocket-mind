@@ -2,11 +2,11 @@
 
 A chat you run in your own browser: a small pretrained model on WebGPU, and a tiny mind that learns from the conversation. No server and no account. The page is static files. The tiny mind, its memory and the Neuralese writer are plain Ada compiled to WebAssembly.
 
-**Open the page:** https://rawcdn.githack.com/RobertBoettcherSF/pocket-mind/d9d901b4864a16db20e1819851878aa8d0d88a15/index.html
+**Open the page:** https://rawcdn.githack.com/RobertBoettcherSF/pocket-mind/be237fb2c378da6b5063c72146619a249bb1a756/index.html
 
 That commit is pinned. The same build on the moving branch is https://raw.githack.com/RobertBoettcherSF/pocket-mind/cursor/pocket-mind-browser-0600/index.html
 
-The stamp on the page is `v0.4 b20261216-1403 7f4c56f`. It names the source commit. `version.txt` carries the same string.
+The stamp on the page is `v0.5 b20261216-1417 056102c`. It names the source commit. `version.txt` carries the same string.
 
 This page, the Ada, and this README were written by an AI assistant (Grok) for Robert Boettcher. It is not his own wording.
 
