@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7
+
+Auto asks Pocket Mind for named `.adb` and `.gpr` files and keeps the loop going. The model call no longer ends on the assistant placeholder, which had made the next turn fail. Shift+F9, or the Trace button, downloads a text file of the recent replies and the checker status. F9 still downloads Neuralese.
+
 ## 0.6
 
 The Ada checker prints each page contact, build, and skip in the terminal. `GOAL.txt`, `PROGRESS.txt`, and `OBSTACLES.txt` are written when it starts. A reply that is not named as a `.adb` and a `.gpr`, including a bare `program HelloGPR;`, is recorded as skipped. The build command for GNAT 12.3 does not need an extra language flag.

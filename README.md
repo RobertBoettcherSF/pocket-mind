@@ -21,6 +21,7 @@ Type in the box at the bottom. Enter sends. The pretrained reply is the main col
 | Auto | Short training cycles while the tab is open. Press again to stop and download a Neuralese file. |
 | Overnight | A longer run for a laptop you leave on. It asks the browser to keep the screen awake (Wake Lock). Press again to stop and download. Progress is saved after every cycle. |
 | Neuralese, or F9 | Download a Neuralese file now. On a phone, use the button. |
+| Trace, or Shift+F9 | Download `pocket-mind-trace.txt`: recent replies, skips, builds, and whether the checker answered. |
 | Debug | Download a short JSON report: settings, frames per second, errors. |
 | Export / Import | Move the whole state (chats, tiny-mind weights, memories) between a laptop and a phone. |
 | EN DE ES FR | The chrome language. The chat itself stays in the language you type. |
@@ -62,17 +63,20 @@ When a reply contains code, each block has its own Copy button. A fenced block (
 The page cannot run GNAT. On the computer where the sources should be built, start the checker and leave that terminal open:
 
 ```
-gnatmake -gnata -gnatwa -gnatwe -o ada-loop src/ada_loop.adb
-./ada-loop ~/Desktop/helloWorldADA
+gnatmake -gnata -gnatwa -gnatwe -o ada-loop src/ada_loop.adb && ./ada-loop ~/Desktop/helloWorldADA
 ```
 
-That is the command for GNAT 12.3. It does not need an extra language flag.
+Run that in the extracted folder. It is the command for GNAT 12.3. It does not need an extra language flag.
 
 The folder is the one he names. As soon as `ada-loop` starts, before the page has sent anything, that folder contains `GOAL.txt`, `PROGRESS.txt`, and `OBSTACLES.txt`. The terminal prints that it is listening, the folder path, whether `gprbuild` was found, and `waiting for the page`. Each time the page asks, the terminal prints `page asked for status`. A build, a refusal, or a skip is printed when it happens.
 
 The checker listens only on `127.0.0.1:8766`. It accepts Ada bodies, specs, and one project file, writes them into that folder, and runs `gprbuild` on the project. It does not open a shell, and it will not run a command named by the model. A project that changes the compiler driver, or that points outside the folder, is refused and that refusal is written down.
 
-Then open this page in desktop Chrome and press Auto. When a reply already contains one file named like `hello.gpr` and at least one file named like `hello.adb`, Auto sends those files. The compiler output comes back as the next message, and Pocket Mind answers it. A line such as `program HelloGPR;` is not a named file, so the checker does not build it. The terminal prints `skipped`, `OBSTACLES.txt` quotes the line, and the chat gains a message that says the files were not named. A build that fails is not trained again by the tiny mind. A build that succeeds is trained two extra passes, the same as a liked reply, and the loop stops for that reply. After six builds Auto waits until he presses Auto again.
+Then open this page in desktop Chrome and press Auto. He does not type a setup prompt. While Auto is on and the checker is connected, the chat model is also told to answer with a named `.gpr` and a named `.adb`. The sentence about a Neuralese note when the conversation is going nowhere is unchanged.
+
+If the latest reply is not those named files, including a bare `program HelloGPR;` or an explanation, Auto writes a skip, asks Pocket Mind for the named files, and continues. When a reply has one `.gpr` and at least one `.adb`, Auto builds them and feeds the compiler output back. A build that fails is not trained again by the tiny mind. A build that succeeds is trained two extra passes, the same as a liked reply, and the loop stops for that reply. After six builds Auto waits until he presses Auto again.
+
+F9 still downloads Neuralese. Shift+F9, or the Trace button, downloads `pocket-mind-trace.txt` with the recent replies and the checker status.
 
 The folder holds:
 

@@ -233,6 +233,7 @@
       <button id="autoBtn" class="tool" type="button"></button>
       <button id="nightBtn" class="tool" type="button"></button>
       <button id="nlseBtn" class="tool" type="button"></button>
+      <button id="traceBtn" class="tool" type="button"></button>
       <button id="debugBtn" class="tool" type="button"></button>
       <button id="soundBtn" class="tool" type="button"></button>
       <div class="row-btns" id="langs">
@@ -278,7 +279,7 @@ const WASM_B64 = "/*WASM_B64*/";
 const STR = {
   "en-GB": {
     new: "New chat", exp: "Export", imp: "Import", auto: "Auto", night: "Overnight",
-    nlse: "Neuralese", debug: "Debug", soundOn: "Sound on", soundOff: "Sound off",
+    nlse: "Neuralese", trace: "Trace", debug: "Debug", soundOn: "Sound on", soundOff: "Sound off",
     placeholder: "Send a message", send: "Send", stop: "Stop",
     up: "Like this reply", down: "Dislike this reply",
     copy: "Copy", copied: "Copied",
@@ -308,7 +309,7 @@ const STR = {
   },
   de: {
     new: "Neuer Chat", exp: "Exportieren", imp: "Importieren", auto: "Auto", night: "Über Nacht",
-    nlse: "Neuralese", debug: "Debug", soundOn: "Ton an", soundOff: "Ton aus",
+    nlse: "Neuralese", trace: "Spur", debug: "Debug", soundOn: "Ton an", soundOff: "Ton aus",
     placeholder: "Nachricht senden", send: "Senden", stop: "Stopp",
     up: "Diese Antwort gefällt mir", down: "Diese Antwort gefällt mir nicht",
     copy: "Kopieren", copied: "Kopiert",
@@ -338,7 +339,7 @@ const STR = {
   },
   es: {
     new: "Chat nuevo", exp: "Exportar", imp: "Importar", auto: "Auto", night: "Toda la noche",
-    nlse: "Neuralese", debug: "Depurar", soundOn: "Sonido", soundOff: "Sin sonido",
+    nlse: "Neuralese", trace: "Traza", debug: "Depurar", soundOn: "Sonido", soundOff: "Sin sonido",
     placeholder: "Escribe un mensaje", send: "Enviar", stop: "Parar",
     up: "Me gusta esta respuesta", down: "No me gusta esta respuesta",
     copy: "Copiar", copied: "Copiado",
@@ -368,7 +369,7 @@ const STR = {
   },
   fr: {
     new: "Nouveau chat", exp: "Exporter", imp: "Importer", auto: "Auto", night: "Toute la nuit",
-    nlse: "Neuralese", debug: "Debug", soundOn: "Son", soundOff: "Son coupé",
+    nlse: "Neuralese", trace: "Suivi", debug: "Debug", soundOn: "Son", soundOff: "Son coupé",
     placeholder: "Écrire un message", send: "Envoyer", stop: "Arrêter",
     up: "J'aime cette réponse", down: "Je n'aime pas cette réponse",
     copy: "Copier", copied: "Copié",
@@ -474,6 +475,7 @@ function applyChrome() {
   $("autoBtn").textContent = t("auto");
   $("nightBtn").textContent = t("night");
   $("nlseBtn").textContent = t("nlse");
+  $("traceBtn").textContent = t("trace");
   $("debugBtn").textContent = t("debug");
   $("soundBtn").textContent = state.settings.sound ? t("soundOn") : t("soundOff");
   $("soundBtn").setAttribute("aria-pressed", state.settings.sound ? "true" : "false");
@@ -485,7 +487,7 @@ function applyChrome() {
   $("stop").textContent = t("stop");
   $("tinyTitle").textContent = t("tiny");
   $("menuBtn").setAttribute("aria-label", t("menu"));
-  $("hint").textContent = "F9 · " + t("nlse");
+  $("hint").textContent = "F9 · " + t("nlse") + " · Shift+F9 · " + t("trace");
   $("stamp").textContent = STAMP;
   document.querySelectorAll(".flag").forEach((b) => {
     b.setAttribute("aria-pressed", b.dataset.lang === state.settings.lang ? "true" : "false");
@@ -862,6 +864,9 @@ function systemText() {
   const opinion = $("opinion").textContent;
   if (tinyW >= 25 && opinion) parts.push("The tiny mind's latest fragment: " + opinion);
   parts.push("If the conversation is going nowhere, say that a Neuralese note can be saved.");
+  if (mode === "auto" && adaHelper) {
+    parts.push("For this Auto turn, answer with named files: one project whose name ends in .gpr and at least one Ada body whose name ends in .adb. Put each file in its own block. Do not answer with only a program line.");
+  }
   return parts.join("\n\n");
 }
 
@@ -899,15 +904,24 @@ function rateMessage(message, which) {
   save();
 }
 
-function promptMessages(conv) {
+function promptMessages(conv, except) {
   const rec = ada.pm_query(7);
   const turns = Math.max(2, Math.min(16, Math.round(rec / 8)));
-  const recent = conv.messages.slice(-turns).map((m) => ({ role: m.role, content: m.text }));
+  const source = except ? conv.messages.filter((m) => m !== except) : conv.messages;
+  const recent = source.slice(-turns).map((m) => ({ role: m.role, content: m.text }));
+  while (recent.length && recent[recent.length - 1].role !== "user" && recent[recent.length - 1].role !== "tool") {
+    recent.pop();
+  }
   return [{ role: "system", content: systemText() }, ...recent];
 }
 
 async function fillReply(conv, reply) {
-  const messages = promptMessages(conv);
+  const messages = promptMessages(conv, reply);
+  const tail = messages[messages.length - 1];
+  if (!tail || (tail.role !== "user" && tail.role !== "tool")) {
+    reply.text = t("failed") + ": the next turn was not ready";
+    return;
+  }
   try {
     const result = await engine.chat.completions.create({
       messages,
@@ -1129,12 +1143,20 @@ async function askAgain(conv) {
   return !!(reply.model && reply.text && reply.text !== "…");
 }
 
+function askForNamedFiles(conv, saw) {
+  const why = saw
+    ? "skipped: no file named .adb and no file named .gpr. The checker does not write the Ada. Saw: " + saw
+    : "skipped: Auto is asking for named files. No .adb and .gpr yet. The checker does not write the Ada.";
+  adaDetail = t("adaSkip");
+  adaAttempts += 1;
+  return postAda(adaGoal(conv), null, why).then((result) => result.output || why).catch(() => why + " The checker did not answer.");
+}
+
 async function adaOnce() {
-  if (mode !== "auto" || !adaHelper) return false;
-  const conv = active();
-  if (!conv || !conv.messages.length || adaAttempts >= ADA_CAP) return false;
+  if (mode !== "auto" || !adaHelper || adaAttempts >= ADA_CAP) return false;
+  const conv = ensureChat();
   const last = conv.messages[conv.messages.length - 1];
-  if (last.role === "user" && String(last.text).startsWith("gprbuild said:")) {
+  if (last && last.role === "user" && String(last.text).startsWith("gprbuild said:")) {
     if (String(last.text).startsWith("gprbuild said:\nok")) {
       adaWaiting = false;
       return false;
@@ -1146,46 +1168,42 @@ async function adaOnce() {
     adaWaiting = false;
     return askAgain(conv);
   }
-  let target = last.role === "assistant" && last.model ? last : null;
-  if (!target) {
-    for (let i = conv.messages.length - 1; i >= 0; i--) {
-      const m = conv.messages[i];
-      if (m.role === "user" && String(m.text).startsWith("gprbuild said:")) break;
-      if (m.role === "assistant" && m.model) { target = m; break; }
+  if (last && last.role === "assistant" && !last.model) {
+    const prev = conv.messages[conv.messages.length - 2];
+    if (prev && prev.role === "user" && String(prev.text).startsWith("gprbuild said:")
+      && !String(prev.text).startsWith("gprbuild said:\nok")) {
+      conv.messages.pop();
+      renderThread();
+      if (!engine) {
+        adaWaiting = true;
+        return false;
+      }
+      adaAttempts += 1;
+      return askAgain(conv);
     }
   }
+  let target = null;
+  for (let i = conv.messages.length - 1; i >= 0; i--) {
+    const m = conv.messages[i];
+    if (m.role === "assistant" && m.model) { target = m; break; }
+  }
   if (!target) {
-    if (!adaNotedIdle) {
-      adaNotedIdle = true;
-      adaDetail = t("adaSkip");
-      try {
-        await postAda(adaGoal(conv), null, "skipped: there is no pretrained reply to build");
-      } catch (err) { /* the terminal stays on waiting until the page can post */ }
-    }
-    return false;
+    const output = await askForNamedFiles(conv, "");
+    pushCompiler(conv, "gprbuild said:\nfail\n" + output + "\nAnswer with one project file ending in .gpr and at least one Ada body ending in .adb. Put each file in its own block.");
+    if (!engine) { adaWaiting = true; return false; }
+    return askAgain(conv);
   }
   if (adaChecked.has(target)) return false;
   const payload = adaPayload(target.text);
   const gpr = payload.files.filter((f) => f.name.toLowerCase().endsWith(".gpr"));
   const adb = payload.files.filter((f) => f.name.toLowerCase().endsWith(".adb"));
   const named = gpr.length === 1 && adb.length >= 1;
-  const attempt = payload.adaish || looksLikeAttempt(target.text);
   if (!named) {
     adaChecked.add(target);
-    adaAttempts += 1;
-    const saw = String(target.text || "").replace(/\s+/g, " ").trim().slice(0, 180);
-    const why = "skipped: no file named .adb and no file named .gpr. The checker does not write the Ada. Saw: " + saw;
-    adaDetail = t("adaSkip");
-    let output = why;
-    try {
-      const result = await postAda(adaGoal(conv), null, why);
-      if (result.output) output = result.output;
-    } catch (err) {
-      output += " The checker did not answer.";
-    }
-    if (!attempt) return false;
     target.build = "fail";
-    pushCompiler(conv, "gprbuild said:\nfail\n" + output + "\nName each file on its own, a body ending in .adb and a project ending in .gpr.");
+    const saw = String(target.text || "").replace(/\s+/g, " ").trim().slice(0, 180);
+    const output = await askForNamedFiles(conv, saw);
+    pushCompiler(conv, "gprbuild said:\nfail\n" + output + "\nAnswer with one project file ending in .gpr and at least one Ada body ending in .adb. Put each file in its own block.");
     if (!engine) { adaWaiting = true; return false; }
     return askAgain(conv);
   }
@@ -1296,6 +1314,33 @@ function downloadBlob(name, blob) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+}
+
+async function downloadTrace() {
+  let checker = "no answer from 127.0.0.1:8766";
+  try {
+    const res = await fetch(HELPER + "/status", { cache: "no-store" });
+    checker = res.ok ? (await res.text()).trim() : "status " + res.status;
+  } catch (err) { /* checker stays the no-answer line */ }
+  const conv = active();
+  const lines = [
+    "pocket-mind-trace",
+    STAMP,
+    "mode: " + mode,
+    "cycle: " + cycleN,
+    "ada: " + (($("adaLine") && $("adaLine").textContent) || ""),
+    "checker:",
+    checker,
+    "",
+    "messages:"
+  ];
+  const msgs = conv ? conv.messages.slice(-12) : [];
+  for (const m of msgs) {
+    const marks = [m.role, m.model ? "model" : "", m.build ? "build=" + m.build : "", m.rating ? "rating=" + m.rating : ""].filter(Boolean);
+    lines.push("--- " + marks.join(" "));
+    lines.push(String(m.text || "").slice(0, 800));
+  }
+  downloadBlob("pocket-mind-trace.txt", new Blob([lines.join("\n") + "\n"], { type: "text/plain" }));
 }
 
 function downloadNeuralese(reason) {
@@ -1558,6 +1603,7 @@ $("newChat").addEventListener("click", () => {
 $("autoBtn").addEventListener("click", () => startMode("auto"));
 $("nightBtn").addEventListener("click", () => startMode("overnight"));
 $("nlseBtn").addEventListener("click", () => downloadNeuralese("f9"));
+$("traceBtn").addEventListener("click", () => downloadTrace());
 $("debugBtn").addEventListener("click", () => downloadDebug());
 $("exportBtn").addEventListener("click", async () => {
   await save();
@@ -1605,7 +1651,10 @@ $("scrim").addEventListener("click", () => {
   $("scrim").hidden = true;
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "F9") {
+  if (e.key === "F9" && e.shiftKey) {
+    e.preventDefault();
+    downloadTrace();
+  } else if (e.key === "F9") {
     e.preventDefault();
     downloadNeuralese("f9");
   }
