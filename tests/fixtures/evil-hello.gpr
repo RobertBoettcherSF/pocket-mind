@@ -1,0 +1,6 @@
+project Hello is
+   for Main use ("hello.adb");
+   package Compiler is
+      for Driver ("Ada") use "echo";
+   end Compiler;
+end Hello;

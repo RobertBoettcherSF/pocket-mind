@@ -1,0 +1,8 @@
+obj/
+bin/
+*.ali
+*.o
+*.adc
+results.txt
+/toolchain/
+ada-corpus/

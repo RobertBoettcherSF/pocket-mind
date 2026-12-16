@@ -1,0 +1,13 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install GNAT 12
+        run: sudo apt-get update && sudo apt-get install -y gnat-12 gprbuild
+      - name: Test
+        run: ./run-tests.sh
