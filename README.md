@@ -66,19 +66,23 @@ gnatmake -gnata -gnatwa -gnatwe -o ada-loop src/ada_loop.adb
 ./ada-loop ~/Desktop/helloWorldADA
 ```
 
-The folder is the one he names. The checker listens only on `127.0.0.1:8766`. It accepts Ada bodies, specs, and one project file, writes them into that folder, and runs `gprbuild` on the project. It does not open a shell, and it will not run a command named by the model. A project that changes the compiler driver, or that points outside the folder, is refused and that refusal is written down.
+That is the command for GNAT 12.3. It does not need an extra language flag.
 
-Then open this page in desktop Chrome and press Auto. When a reply already contains one file named like `hello.gpr` and at least one file named like `hello.adb`, Auto sends those files. The compiler output comes back as the next message, and Pocket Mind answers it. A build that fails is not trained again by the tiny mind. A build that succeeds is trained two extra passes, the same as a liked reply, and the loop stops for that reply. After six builds Auto waits until he presses Auto again.
+The folder is the one he names. As soon as `ada-loop` starts, before the page has sent anything, that folder contains `GOAL.txt`, `PROGRESS.txt`, and `OBSTACLES.txt`. The terminal prints that it is listening, the folder path, whether `gprbuild` was found, and `waiting for the page`. Each time the page asks, the terminal prints `page asked for status`. A build, a refusal, or a skip is printed when it happens.
+
+The checker listens only on `127.0.0.1:8766`. It accepts Ada bodies, specs, and one project file, writes them into that folder, and runs `gprbuild` on the project. It does not open a shell, and it will not run a command named by the model. A project that changes the compiler driver, or that points outside the folder, is refused and that refusal is written down.
+
+Then open this page in desktop Chrome and press Auto. When a reply already contains one file named like `hello.gpr` and at least one file named like `hello.adb`, Auto sends those files. The compiler output comes back as the next message, and Pocket Mind answers it. A line such as `program HelloGPR;` is not a named file, so the checker does not build it. The terminal prints `skipped`, `OBSTACLES.txt` quotes the line, and the chat gains a message that says the files were not named. A build that fails is not trained again by the tiny mind. A build that succeeds is trained two extra passes, the same as a liked reply, and the loop stops for that reply. After six builds Auto waits until he presses Auto again.
 
 The folder holds:
 
 | File | What it is |
 | --- | --- |
-| `GOAL.txt` | The request from the chat, one line. |
-| `PROGRESS.txt` | One line per attempt: time, ok or fail or refused, and the project name. |
-| `OBSTACLES.txt` | The latest compiler output, or the reason the project was refused. `none` when the build succeeded. |
-| `hello.adb`, `hello.gpr`, and any other source names Pocket Mind used | The text from the reply, unchanged. |
-| `build/` | Object files and the raw `gprbuild` log. |
+| `GOAL.txt` | Written at startup as waiting, then replaced by the request from the chat. |
+| `PROGRESS.txt` | One line when the checker starts, one when the page connects, then one per attempt: time, ok or fail or refused or skipped. |
+| `OBSTACLES.txt` | Written at startup. Then the latest compiler output, the skip reason, or the reason the project was refused. `none` when the build succeeded. |
+| `hello.adb`, `hello.gpr`, and any other source names Pocket Mind used | The text from the reply, unchanged. These appear only after a build is attempted. |
+| `build/` | Object files and the raw `gprbuild` log, after a build is attempted. |
 
 He still starts the checker himself, and he still chooses the folder. Chrome may ask before the page may talk to a program on this computer; allow that. A phone can open the page, but the build runs only on the computer where `ada-loop` is running. SPARK is not required. The checker compiles. It does not run `gnatprove`.
 

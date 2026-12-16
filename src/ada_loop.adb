@@ -29,9 +29,9 @@ procedure Ada_Loop is
    Max_Http : constant := 262144;
 
    type File_Rec is record
-      Name : String (1 .. Max_Name) := [others => ' '];
+      Name : String (1 .. Max_Name) := (others => ' ');
       Name_Len : Natural := 0;
-      Text : String (1 .. Max_Text) := [others => ' '];
+      Text : String (1 .. Max_Text) := (others => ' ');
       Text_Len : Natural := 0;
       Is_Project : Boolean := False;
       Is_Body : Boolean := False;
@@ -41,6 +41,13 @@ procedure Ada_Loop is
 
    Gprbuild : GNAT.OS_Lib.String_Access := null;
    Attempt : Natural := 0;
+   Seen_Page : Boolean := False;
+
+   procedure Say (Text : String) is
+   begin
+      Put_Line (Text);
+      Flush;
+   end Say;
 
    function Has_Gpr return Boolean is
    begin
@@ -272,7 +279,7 @@ procedure Ada_Loop is
       Last := 0;
       Body_At := 0;
       Body_Last := 0;
-      Buf := [others => ' '];
+      Buf := (others => ' ');
       loop
          Receive_Socket (Sock, Item, Used);
          exit when Used < Item'First;
@@ -313,13 +320,13 @@ procedure Ada_Loop is
       Start : Natural;
       Stop : Natural;
    begin
-      Line := [others => ' '];
+      Line := (others => ' ');
       Line_Last := 0;
       if From < Source'First or else From > Source'Last then
          return False;
       end if;
       Start := From;
-      Stop := Find (Source (From .. Source'Last), [1 => ASCII.LF]);
+      Stop := Find (Source (From .. Source'Last), (1 => ASCII.LF));
       if Stop = 0 then
          return False;
       end if;
@@ -348,22 +355,28 @@ procedure Ada_Loop is
       Count : out Natural;
       Reason : out String;
       Reason_Last : out Natural;
+      Note : out String;
+      Note_Last : out Natural;
+      Skip : out Boolean;
       Ok : out Boolean)
    is
       Cursor : Natural := Payload'First;
-      Line : String (1 .. 300);
+      Line : String (1 .. 500);
       Line_Last : Natural;
       Projects : Natural := 0;
       Sources : Natural := 0;
       Got_End : Boolean := False;
    begin
-      Goal := [others => ' '];
+      Goal := (others => ' ');
       Goal_Last := 0;
       Count := 0;
-      Reason := [others => ' '];
+      Reason := (others => ' ');
       Reason_Last := 0;
+      Note := (others => ' ');
+      Note_Last := 0;
+      Skip := False;
       Ok := False;
-      Files := [others => <>];
+      Files := (others => <>);
       declare
          procedure Deny (Text : String) is
          begin
@@ -398,6 +411,26 @@ procedure Ada_Loop is
          if Line (1 .. Line_Last) = "end" then
             Got_End := True;
             exit;
+         end if;
+         if Line_Last >= 6 and then Line (1 .. 6) = "note: " then
+            declare
+               Piece : constant String := Line (7 .. Line_Last);
+               Room : Natural;
+            begin
+               if Note_Last > 0 and then Note_Last < Note'Length then
+                  Note_Last := Note_Last + 1;
+                  Note (Note_Last) := ' ';
+               end if;
+               Room := Note'Length - Note_Last;
+               if Piece'Length < Room then
+                  Room := Piece'Length;
+               end if;
+               if Room > 0 then
+                  Note (Note_Last + 1 .. Note_Last + Room) := Piece (Piece'First .. Piece'First + Room - 1);
+                  Note_Last := Note_Last + Room;
+               end if;
+            end;
+            goto Continue_Lines;
          end if;
          declare
             Name_At : Natural := 0;
@@ -469,9 +502,16 @@ procedure Ada_Loop is
             end if;
             Cursor := Cursor + 1;
          end;
+         <<Continue_Lines>>
+         null;
       end loop;
       if not Got_End then
          Deny ("missing end");
+         return;
+      end if;
+      if Count = 0 and then Note_Last > 0 then
+         Skip := True;
+         Ok := True;
          return;
       end if;
       if Projects /= 1 or else Sources < 1 then
@@ -492,10 +532,10 @@ procedure Ada_Loop is
       Arg4 : aliased String := "--relocate-build-tree=build";
       --  Program_Name is the executable. Args are only the arguments.
       Args : constant Argument_List :=
-        [1 => Arg1'Unchecked_Access,
+        (1 => Arg1'Unchecked_Access,
          2 => Arg2'Unchecked_Access,
          3 => Arg3'Unchecked_Access,
-         4 => Arg4'Unchecked_Access];
+         4 => Arg4'Unchecked_Access);
       Code : Integer := -1;
       Spawned : Boolean := False;
    begin
@@ -545,32 +585,51 @@ procedure Ada_Loop is
    end Project_Of;
 
    procedure Do_Check (Sock : Socket_Type; Body_Text : String) is
-      Goal : String (1 .. 200) := [others => ' '];
+      Goal : String (1 .. 200) := (others => ' ');
       Goal_Last : Natural;
       Files : File_Set;
       Count : Natural;
-      Reason : String (1 .. 80) := [others => ' '];
+      Reason : String (1 .. 80) := (others => ' ');
       Reason_Last : Natural;
+      Note_Text : String (1 .. 500) := (others => ' ');
+      Note_Last : Natural;
+      Skip : Boolean;
       Parsed : Boolean;
-      Project : String (1 .. Max_Name) := [others => ' '];
+      Project : String (1 .. Max_Name) := (others => ' ');
       Project_Len : Natural := 0;
       Output : String (1 .. Max_Out + 20);
       Output_Last : Natural := 0;
       Code : Integer;
       Safe : Boolean;
    begin
-      Parse_Check (Body_Text, Goal, Goal_Last, Files, Count, Reason, Reason_Last, Parsed);
+      Parse_Check
+        (Body_Text, Goal, Goal_Last, Files, Count, Reason, Reason_Last,
+         Note_Text, Note_Last, Skip, Parsed);
       if not Parsed then
+         Say (Stamp & " rejected the request");
          Send_Response (Sock, "400 Bad Request", Reason (1 .. Reason_Last) & ASCII.LF);
          return;
       end if;
       Record_Goal (Goal (1 .. Goal_Last));
+      if Skip then
+         Note ("skipped", "-", Note_Text (1 .. Note_Last) & ASCII.LF);
+         Say (Stamp & " skipped");
+         Say (Note_Text (1 .. Note_Last));
+         Send_Response
+           (Sock, "200 OK",
+            "POCKET-RESULT 1" & ASCII.LF & "status: skipped" & ASCII.LF
+            & "exit: 0" & ASCII.LF & "---" & ASCII.LF
+            & Note_Text (1 .. Note_Last) & ASCII.LF);
+         return;
+      end if;
+      Say (Stamp & " build requested");
       for I in 1 .. Count loop
          declare
             Name : constant String := Files (I).Name (1 .. Files (I).Name_Len);
          begin
             if Ada.Directories.Exists (Name) and then GNAT.OS_Lib.Is_Symbolic_Link (Name) then
                Note ("refused", Name, "refused: a file in the folder is a symlink" & ASCII.LF);
+               Say (Stamp & " refused " & Name);
                Send_Response
                  (Sock, "200 OK",
                   "POCKET-RESULT 1" & ASCII.LF & "status: refused" & ASCII.LF
@@ -594,6 +653,7 @@ procedure Ada_Loop is
                Note
                  ("refused", Project (1 .. Project_Len),
                   "refused: the project file must be a plain build of this folder, with no driver change and no path outside it" & ASCII.LF);
+               Say (Stamp & " refused " & Project (1 .. Project_Len));
                Send_Response
                  (Sock, "200 OK",
                   "POCKET-RESULT 1" & ASCII.LF & "status: refused" & ASCII.LF
@@ -605,6 +665,7 @@ procedure Ada_Loop is
       end loop;
       if not Has_Gpr then
          Note ("fail", Project (1 .. Project_Len), "gprbuild is not on PATH" & ASCII.LF);
+         Say (Stamp & " fail gprbuild is not on PATH");
          Send_Response
            (Sock, "200 OK",
             "POCKET-RESULT 1" & ASCII.LF & "status: fail" & ASCII.LF
@@ -617,6 +678,7 @@ procedure Ada_Loop is
            (Files (I).Name (1 .. Files (I).Name_Len),
             Files (I).Text (1 .. Files (I).Text_Len));
       end loop;
+      Say (Stamp & " running gprbuild -P " & Project (1 .. Project_Len));
       Code := Run_Gprbuild (Project (1 .. Project_Len));
       declare
          Logged : constant String := Read_Capped ("build/gprbuild.txt");
@@ -632,6 +694,7 @@ procedure Ada_Loop is
       end;
       if Code = 0 then
          Note ("ok", Project (1 .. Project_Len), "none" & ASCII.LF & Output (1 .. Output_Last));
+         Say (Stamp & " ok " & Project (1 .. Project_Len));
          Send_Response
            (Sock, "200 OK",
             "POCKET-RESULT 1" & ASCII.LF & "status: ok" & ASCII.LF
@@ -639,6 +702,7 @@ procedure Ada_Loop is
             & Output (1 .. Output_Last));
       else
          Note ("fail", Project (1 .. Project_Len), Output (1 .. Output_Last));
+         Say (Stamp & " fail " & Project (1 .. Project_Len));
          Send_Response
            (Sock, "200 OK",
             "POCKET-RESULT 1" & ASCII.LF & "status: fail" & ASCII.LF
@@ -657,7 +721,7 @@ procedure Ada_Loop is
       Req_Last : Natural := 0;
    begin
       Read_Http (Sock, Buf, Last, Body_At, Body_Last);
-      Line_End := Find (Buf (1 .. Last), [1 => ASCII.LF]);
+      Line_End := Find (Buf (1 .. Last), (1 => ASCII.LF));
       if Line_End = 0 or else Line_End > Request'Length + 1 then
          Send_Response (Sock, "400 Bad Request", "bad request" & ASCII.LF);
          return;
@@ -672,6 +736,21 @@ procedure Ada_Loop is
       elsif Req_Last >= 12 and then Request (1 .. 4) = "GET "
         and then Find (Request (1 .. Req_Last), " /status ") > 0
       then
+         if not Seen_Page then
+            Seen_Page := True;
+            Append_Line ("PROGRESS.txt", Stamp & " connected 0 page");
+            if Attempt = 0 then
+               Write_Bytes
+                 ("OBSTACLES.txt",
+                  "The page is connected. No Ada has been sent yet." & ASCII.LF);
+            end if;
+         end if;
+         if not Has_Gpr then
+            Say (Stamp & " page asked for status. gprbuild is not on PATH.");
+         else
+            Say (Stamp & " page asked for status. gprbuild is ready. builds"
+              & Natural'Image (Attempt) & ".");
+         end if;
          if not Has_Gpr then
             Send_Response
               (Sock, "200 OK",
@@ -761,13 +840,22 @@ begin
    Address.Port := Port_Type (Port);
    Bind_Socket (Server, Address);
    Listen_Socket (Server);
-   Put_Line ("ada-loop listening on 127.0.0.1:" & Integer'Image (Port)(2 .. Integer'Image (Port)'Last));
-   Put_Line ("folder " & Ada.Directories.Current_Directory);
+   Write_Bytes
+     ("GOAL.txt",
+      Stamp & ASCII.LF & "(waiting) No request from the page yet." & ASCII.LF);
+   Append_Line ("PROGRESS.txt", Stamp & " started 0 waiting");
+   Write_Bytes
+     ("OBSTACLES.txt",
+      "none yet. The checker is waiting for the page." & ASCII.LF);
+   Say ("ada-loop listening on 127.0.0.1:" & Integer'Image (Port)(2 .. Integer'Image (Port)'Last));
+   Say ("folder " & Ada.Directories.Current_Directory);
    if not Has_Gpr then
-      Put_Line ("gprbuild is not on PATH");
+      Say ("gprbuild is not on PATH");
    else
-      Put_Line ("gprbuild " & Gprbuild.all);
+      Say ("gprbuild " & Gprbuild.all);
    end if;
+   Say ("waiting for the page");
+   Say ("GOAL.txt, PROGRESS.txt and OBSTACLES.txt are in the folder");
    loop
       Accept_Socket (Server, Client, From);
       if From.Addr = Inet_Addr ("127.0.0.1") then

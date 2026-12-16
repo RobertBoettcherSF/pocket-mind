@@ -22,7 +22,7 @@ fi
 
 mkdir -p bin obj
 log=$(mktemp)
-"$gm" -gnat2022 -gnata -gnatwa -gnatwe -O1 -o bin/ada-loop src/ada_loop.adb >"$log" 2>&1
+"$gm" -gnata -gnatwa -gnatwe -O1 -o bin/ada-loop src/ada_loop.adb >"$log" 2>&1
 if [ $? -ne 0 ] || grep -q -i 'warning:' "$log"; then
   cat "$log"
   say "ada-loop FAIL compile"
@@ -53,6 +53,34 @@ if [ "$ready" -ne 1 ]; then
   say "ada-loop FAIL status"
   exit 1
 fi
+grep -q 'No request from the page yet' "$dir/GOAL.txt" || { say "ada-loop FAIL startup goal"; exit 1; }
+grep -q 'started' "$dir/PROGRESS.txt" || { say "ada-loop FAIL startup progress"; exit 1; }
+grep -q 'connected' "$dir/PROGRESS.txt" || { say "ada-loop FAIL page progress"; exit 1; }
+grep -q 'page is connected' "$dir/OBSTACLES.txt" || { say "ada-loop FAIL startup obstacles"; exit 1; }
+grep -q 'page asked for status' obj/ada-loop.log || { say "ada-loop FAIL terminal status"; exit 1; }
+
+note=$(python3 - "$port" << 'PY'
+import sys, urllib.request
+port = sys.argv[1]
+body = b"POCKET-CHECK 1\ngoal: the chat asked for Ada\nnote: skipped: no file named .adb and no file named .gpr. Saw: program HelloGPR;\nend\n"
+req = urllib.request.Request(
+    f"http://127.0.0.1:{port}/check",
+    data=body,
+    method="POST",
+    headers={"Content-Type": "text/plain"},
+)
+with urllib.request.urlopen(req) as res:
+    sys.stdout.write(res.read().decode())
+PY
+)
+printf '%s\n' "$note" | grep -q 'status: skipped' || { printf '%s\n' "$note"; say "ada-loop FAIL skip"; exit 1; }
+grep -q 'program HelloGPR;' "$dir/OBSTACLES.txt" || { say "ada-loop FAIL skip obstacles"; exit 1; }
+grep -q 'skipped' "$dir/PROGRESS.txt" || { say "ada-loop FAIL skip progress"; exit 1; }
+if [ -f "$dir/hello.adb" ]; then
+  say "ada-loop FAIL skip wrote a source file"
+  exit 1
+fi
+grep -q 'skipped' obj/ada-loop.log || { say "ada-loop FAIL terminal skip"; exit 1; }
 
 headers=$(curl -s -D - -o /dev/null -X OPTIONS "http://127.0.0.1:$port/check" \
   -H 'Origin: https://rawcdn.githack.com' \

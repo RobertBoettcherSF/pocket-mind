@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6
+
+The Ada checker prints each page contact, build, and skip in the terminal. `GOAL.txt`, `PROGRESS.txt`, and `OBSTACLES.txt` are written when it starts. A reply that is not named as a `.adb` and a `.gpr`, including a bare `program HelloGPR;`, is recorded as skipped. The build command for GNAT 12.3 does not need an extra language flag.
+
 ## 0.5
 
 Auto can send Ada that Pocket Mind wrote to a checker on his computer. He starts `ada-loop` and chooses the folder. The checker runs gprbuild there and the compiler output comes back into the chat. The folder keeps the goal, the progress, and the obstacles.
