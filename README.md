@@ -63,16 +63,16 @@ When a reply contains code, each block has its own Copy button. A fenced block (
 The page cannot run GNAT. On the computer where the sources should be built, start the checker and leave that terminal open:
 
 ```
-gnatmake -gnata -gnatwa -gnatwe -o ada-loop src/ada_loop.adb && ./ada-loop ~/Desktop/helloWorldADA
+sh tools/fetch-ada-examples.sh "$HOME/Desktop/ada-corpus"; gnatmake -gnata -gnatwa -gnatwe -o ada-loop src/ada_loop.adb && ./ada-loop "$HOME/Desktop/helloWorldADA"
 ```
 
-Run that in the extracted folder. It is the command for GNAT 12.3. It does not need an extra language flag.
+Run that in the extracted folder. It is the command for GNAT 12.3. It does not need an extra language flag. The first part downloads AdaCore Learn course text into `~/Desktop/ada-corpus` and keeps only short examples that compile. Those copies stay on this computer. They are not in this repository, and they are not under the MIT license. The folder's `NOTICE.txt` says the course text is kept as CC BY-SA 4.0. Hello World programs from the course are left out. If the download fails, the command still builds and starts the checker, and Auto continues with no examples.
 
 The folder is the one he names. As soon as `ada-loop` starts, before the page has sent anything, that folder contains `GOAL.txt`, `PROGRESS.txt`, and `OBSTACLES.txt`. The terminal prints that it is listening, the folder path, whether `gprbuild` was found, and `waiting for the page`. Each time the page asks, the terminal prints `page asked for status`. A build, a refusal, or a skip is printed when it happens.
 
 The checker listens only on `127.0.0.1:8766`. It accepts Ada bodies, specs, and one project file, writes them into that folder, and runs `gprbuild` on the project. It does not open a shell, and it will not run a command named by the model. A project that changes the compiler driver, or that points outside the folder, is refused and that refusal is written down.
 
-Then open this page in desktop Chrome and press Auto. He does not type a setup prompt. While Auto is on and the checker is connected, the chat model is also told to answer with a named `.gpr` and a named `.adb`. The sentence about a Neuralese note when the conversation is going nowhere is unchanged.
+Then open this page in desktop Chrome and press Auto. He does not type a setup prompt. While Auto is on and the checker is connected, the chat model is also told to answer with a named `.gpr` and a named `.adb`. The sentence about a Neuralese note when the conversation is going nowhere is unchanged. When Auto asks for those names, it may include two or three verified examples from `~/Desktop/ada-corpus` so the model can see the shape. The Ada in the reply still has to come from Pocket Mind.
 
 If the latest reply is not those named files, including a bare `program HelloGPR;` or an explanation, Auto writes a skip, asks Pocket Mind for the named files, and continues. When a reply has one `.gpr` and at least one `.adb`, Auto builds them and feeds the compiler output back. A build that fails is not trained again by the tiny mind. A build that succeeds is trained two extra passes, the same as a liked reply, and the loop stops for that reply. After six builds Auto waits until he presses Auto again.
 

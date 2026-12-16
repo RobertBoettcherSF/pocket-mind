@@ -1143,6 +1143,41 @@ async function askAgain(conv) {
   return !!(reply.model && reply.text && reply.text !== "…");
 }
 
+function parseExampleFiles(text) {
+  const files = [];
+  let i = 0;
+  while (i < text.length && files.length < 6) {
+    const nl = text.indexOf("\n", i);
+    if (nl < 0) break;
+    const line = text.slice(i, nl).replace(/\r$/, "");
+    i = nl + 1;
+    const match = line.match(/^file ([A-Za-z][A-Za-z0-9_-]*\.(?:adb|ads|gpr)) (\d+)$/);
+    if (!match) continue;
+    const n = Number(match[2]);
+    if (!Number.isFinite(n) || n < 0 || i + n > text.length) break;
+    files.push({ name: match[1], text: text.slice(i, i + n) });
+    i += n;
+    if (text[i] === "\n") i += 1;
+  }
+  return files;
+}
+
+async function localExampleText() {
+  try {
+    const res = await fetch(HELPER + "/examples", { cache: "no-store" });
+    if (!res.ok) return "\nThe local example folder did not answer.\n";
+    const files = parseExampleFiles(await res.text());
+    if (!files.length) return "\nNo verified examples were in the local corpus.\n";
+    let out = "\nVerified shapes from the local corpus on this computer. They are AdaCore course text under CC BY-SA 4.0, not MIT. Imitate the shape of the named files. Do not copy their task.\n";
+    for (const file of files) {
+      out += "\n" + file.name + "\n```" + file.name + "\n" + file.text.trim() + "\n```\n";
+    }
+    return out;
+  } catch (err) {
+    return "\nThe local example folder did not answer.\n";
+  }
+}
+
 function askForNamedFiles(conv, saw) {
   const why = saw
     ? "skipped: no file named .adb and no file named .gpr. The checker does not write the Ada. Saw: " + saw
@@ -1189,7 +1224,8 @@ async function adaOnce() {
   }
   if (!target) {
     const output = await askForNamedFiles(conv, "");
-    pushCompiler(conv, "gprbuild said:\nfail\n" + output + "\nAnswer with one project file ending in .gpr and at least one Ada body ending in .adb. Put each file in its own block.");
+    const shapes = await localExampleText();
+    pushCompiler(conv, "gprbuild said:\nfail\n" + output + shapes + "\nAnswer with one project file ending in .gpr and at least one Ada body ending in .adb. Put each file in its own block.");
     if (!engine) { adaWaiting = true; return false; }
     return askAgain(conv);
   }
@@ -1203,7 +1239,8 @@ async function adaOnce() {
     target.build = "fail";
     const saw = String(target.text || "").replace(/\s+/g, " ").trim().slice(0, 180);
     const output = await askForNamedFiles(conv, saw);
-    pushCompiler(conv, "gprbuild said:\nfail\n" + output + "\nAnswer with one project file ending in .gpr and at least one Ada body ending in .adb. Put each file in its own block.");
+    const shapes = await localExampleText();
+    pushCompiler(conv, "gprbuild said:\nfail\n" + output + shapes + "\nAnswer with one project file ending in .gpr and at least one Ada body ending in .adb. Put each file in its own block.");
     if (!engine) { adaWaiting = true; return false; }
     return askAgain(conv);
   }

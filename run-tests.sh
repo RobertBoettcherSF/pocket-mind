@@ -138,6 +138,13 @@ else
   fail=1
 fi
 
+if python3 tools/keep_ada_examples.py --self-test >obj/ada-examples.txt 2>&1; then
+  say "ada-examples ok"
+else
+  cat obj/ada-examples.txt
+  say "ada-examples FAIL"
+  fail=1
+fi
 if sh tests/ada_loop.sh >obj/ada-loop-test.txt 2>&1; then
   say "ada-loop ok"
 else

@@ -5,3 +5,4 @@ bin/
 *.adc
 results.txt
 /toolchain/
+ada-corpus/

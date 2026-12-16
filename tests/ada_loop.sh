@@ -30,13 +30,38 @@ if [ $? -ne 0 ] || grep -q -i 'warning:' "$log"; then
 fi
 
 dir=$(mktemp -d)
+corpus=$(mktemp -d)
+mkdir -p "$corpus/verified/keep_range" "$corpus/verified/hello_skip"
+cat >"$corpus/verified/keep_range/range_demo.adb" << 'EOF'
+procedure Range_Demo is
+   type Small is range 1 .. 3;
+begin
+   null;
+end Range_Demo;
+EOF
+cat >"$corpus/verified/keep_range/ex.gpr" << 'EOF'
+project Ex is
+   for Main use ("range_demo.adb");
+end Ex;
+EOF
+cat >"$corpus/verified/hello_skip/hello.adb" << 'EOF'
+procedure Hello is
+begin
+   null;
+end Hello;
+EOF
+cat >"$corpus/verified/hello_skip/ex.gpr" << 'EOF'
+project Ex is
+   for Main use ("hello.adb");
+end Ex;
+EOF
 port=8766
-bin/ada-loop "$dir" "$port" >obj/ada-loop.log 2>&1 &
+POCKET_ADA_CORPUS="$corpus" bin/ada-loop "$dir" "$port" >obj/ada-loop.log 2>&1 &
 pid=$!
 cleanup() {
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
-  rm -rf "$dir"
+  rm -rf "$dir" "$corpus"
 }
 trap cleanup EXIT
 
@@ -58,6 +83,11 @@ grep -q 'started' "$dir/PROGRESS.txt" || { say "ada-loop FAIL startup progress";
 grep -q 'connected' "$dir/PROGRESS.txt" || { say "ada-loop FAIL page progress"; exit 1; }
 grep -q 'page is connected' "$dir/OBSTACLES.txt" || { say "ada-loop FAIL startup obstacles"; exit 1; }
 grep -q 'page asked for status' obj/ada-loop.log || { say "ada-loop FAIL terminal status"; exit 1; }
+grep -q 'examples 1' obj/ada-loop.log || { cat obj/ada-loop.log; say "ada-loop FAIL example count"; exit 1; }
+examples=$(curl -sf "http://127.0.0.1:$port/examples")
+printf '%s\n' "$examples" | grep -q 'Range_Demo' || { printf '%s\n' "$examples"; say "ada-loop FAIL example body"; exit 1; }
+printf '%s\n' "$examples" | grep -q 'procedure Hello' && { say "ada-loop FAIL served hello"; exit 1; }
+printf '%s\n' "$examples" | grep -q 'count: 1' || { say "ada-loop FAIL example count body"; exit 1; }
 
 note=$(python3 - "$port" << 'PY'
 import sys, urllib.request

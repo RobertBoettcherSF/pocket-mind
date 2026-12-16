@@ -18,6 +18,7 @@ procedure Ada_Loop is
    use GNAT.Sockets;
    package SIO renames Ada.Streams.Stream_IO;
    use type Ada.Directories.File_Kind;
+   use type Ada.Directories.File_Size;
 
    Port_Min : constant := 1024;
    Port_Max : constant := 65535;
@@ -48,6 +49,27 @@ procedure Ada_Loop is
       Put_Line (Text);
       Flush;
    end Say;
+
+   Max_Show : constant := 3;
+   type Shown is record
+      Name : String (1 .. Max_Name) := (others => ' ');
+      Name_Len : Natural := 0;
+      Text : String (1 .. 1600) := (others => ' ');
+      Text_Len : Natural := 0;
+   end record;
+   Shown_Files : array (1 .. Max_Show * 2) of Shown;
+   Shown_Count : Natural := 0;
+   Corpus : String (1 .. 400) := (others => ' ');
+   Corpus_Len : Natural := 0;
+
+   function Env_Value (Name : String) return String is
+      Value : constant GNAT.OS_Lib.String_Access := GNAT.OS_Lib.Getenv (Name);
+   begin
+      if GNAT.OS_Lib."=" (Value, null) then
+         return "";
+      end if;
+      return Value.all;
+   end Env_Value;
 
    function Has_Gpr return Boolean is
    begin
@@ -116,6 +138,197 @@ procedure Ada_Loop is
       Ext := Lower (Name (Dot + 1 .. Name'Last));
       return Ext = "adb" or else Ext = "ads" or else Ext = "gpr";
    end File_Name_Ok;
+
+   function Has_Hello (Text : String) return Boolean is
+      Low : constant String := Lower (Text);
+   begin
+      return Find (Low, "hello") > 0;
+   end Has_Hello;
+
+   procedure Read_Small
+     (Path : String;
+      Buf : out String;
+      Last : out Natural;
+      Ok : out Boolean)
+   is
+      F : SIO.File_Type;
+      C : Character;
+      N : Natural := 0;
+   begin
+      Last := 0;
+      Ok := False;
+      Buf := (others => ' ');
+      if not Ada.Directories.Exists (Path) then
+         return;
+      end if;
+      if Ada.Directories.Size (Path) > 2000 then
+         return;
+      end if;
+      if GNAT.OS_Lib.Is_Symbolic_Link (Path) then
+         return;
+      end if;
+      SIO.Open (F, SIO.In_File, Path);
+      while not SIO.End_Of_File (F) and then N < Buf'Length loop
+         Character'Read (SIO.Stream (F), C);
+         N := N + 1;
+         Buf (Buf'First + N - 1) := C;
+      end loop;
+      Ok := SIO.End_Of_File (F);
+      SIO.Close (F);
+      if Ok then
+         Last := N;
+      else
+         Last := 0;
+      end if;
+   end Read_Small;
+
+   procedure Remember (Name : String; Text : String) is
+   begin
+      if Shown_Count >= Shown_Files'Length then
+         return;
+      end if;
+      if Name'Length = 0 or else Name'Length > Max_Name or else Text'Length = 0 then
+         return;
+      end if;
+      if Text'Length > Shown_Files (1).Text'Length then
+         return;
+      end if;
+      Shown_Count := Shown_Count + 1;
+      Shown_Files (Shown_Count).Name_Len := Name'Length;
+      Shown_Files (Shown_Count).Name (1 .. Name'Length) := Name;
+      Shown_Files (Shown_Count).Text_Len := Text'Length;
+      Shown_Files (Shown_Count).Text (1 .. Text'Length) := Text;
+   end Remember;
+
+   procedure Load_Corpus is
+      use Ada.Directories;
+      Search : Search_Type;
+      Ent : Directory_Entry_Type;
+      Verified : constant String := Corpus (1 .. Corpus_Len) & "/verified";
+      Kept : Natural := 0;
+   begin
+      Shown_Count := 0;
+      if Corpus_Len = 0 or else not Exists (Verified) then
+         return;
+      end if;
+      Start_Search (Search, Verified, "");
+      while More_Entries (Search) and then Kept < Max_Show loop
+         Get_Next_Entry (Search, Ent);
+         declare
+            Dir_Name : constant String := Simple_Name (Ent);
+            Dir_Path : constant String := Full_Name (Ent);
+            Inner : Search_Type;
+            Item : Directory_Entry_Type;
+            Adb_Name : String (1 .. Max_Name) := (others => ' ');
+            Adb_Len : Natural := 0;
+            Gpr_Name : String (1 .. Max_Name) := (others => ' ');
+            Gpr_Len : Natural := 0;
+            Adb_Text : String (1 .. 1600) := (others => ' ');
+            Adb_Text_Len : Natural := 0;
+            Gpr_Text : String (1 .. 400) := (others => ' ');
+            Gpr_Text_Len : Natural := 0;
+            Adb_Ok : Boolean := False;
+            Gpr_Ok : Boolean := False;
+         begin
+            if Dir_Name /= "." and then Dir_Name /= ".."
+              and then Kind (Ent) = Directory
+              and then not Has_Hello (Dir_Name)
+            then
+               Start_Search (Inner, Dir_Path, "");
+               while More_Entries (Inner) loop
+                  Get_Next_Entry (Inner, Item);
+                  declare
+                     Leaf : constant String := Simple_Name (Item);
+                     Got : Natural;
+                     Fit : Boolean;
+                     Raw : String (1 .. 1600);
+                  begin
+                     if Kind (Item) = Ordinary_File and then File_Name_Ok (Leaf)
+                       and then not Has_Hello (Leaf)
+                     then
+                        Read_Small (Full_Name (Item), Raw, Got, Fit);
+                        if Fit and then Got > 0 and then not Has_Hello (Raw (1 .. Got)) then
+                           if Leaf'Length > 4 and then Lower (Leaf (Leaf'Last - 3 .. Leaf'Last)) = ".adb"
+                             and then Adb_Len = 0 and then Leaf'Length <= Max_Name
+                           then
+                              Adb_Name (1 .. Leaf'Length) := Leaf;
+                              Adb_Len := Leaf'Length;
+                              Adb_Text (1 .. Got) := Raw (1 .. Got);
+                              Adb_Text_Len := Got;
+                              Adb_Ok := True;
+                           elsif Leaf'Length > 4 and then Lower (Leaf (Leaf'Last - 3 .. Leaf'Last)) = ".gpr"
+                             and then Gpr_Len = 0 and then Leaf'Length <= Max_Name
+                             and then Got <= Gpr_Text'Length
+                           then
+                              Gpr_Name (1 .. Leaf'Length) := Leaf;
+                              Gpr_Len := Leaf'Length;
+                              Gpr_Text (1 .. Got) := Raw (1 .. Got);
+                              Gpr_Text_Len := Got;
+                              Gpr_Ok := True;
+                           end if;
+                        end if;
+                     end if;
+                  end;
+               end loop;
+               End_Search (Inner);
+               if Adb_Ok and then Gpr_Ok then
+                  Remember (Adb_Name (1 .. Adb_Len), Adb_Text (1 .. Adb_Text_Len));
+                  Remember (Gpr_Name (1 .. Gpr_Len), Gpr_Text (1 .. Gpr_Text_Len));
+                  Kept := Kept + 1;
+               end if;
+            end if;
+         end;
+      end loop;
+      End_Search (Search);
+   end Load_Corpus;
+
+   function Examples_Body return String is
+      Pairs : constant Natural := Shown_Count / 2;
+      Image : constant String := Natural'Image (Pairs);
+      Head : constant String :=
+        "POCKET-EXAMPLES 1" & ASCII.LF & "count:" & Image & ASCII.LF;
+   begin
+      if Shown_Count = 0 then
+         return Head & "end" & ASCII.LF;
+      end if;
+      declare
+         Parts : String (1 .. 12000);
+         Last : Natural := 0;
+      begin
+         if Head'Length > Parts'Length then
+            return "POCKET-EXAMPLES 1" & ASCII.LF & "count: 0" & ASCII.LF & "end" & ASCII.LF;
+         end if;
+         Parts (1 .. Head'Length) := Head;
+         Last := Head'Length;
+         for I in 1 .. Shown_Count loop
+            declare
+               Name : constant String :=
+                 Shown_Files (I).Name (1 .. Shown_Files (I).Name_Len);
+               Text : constant String :=
+                 Shown_Files (I).Text (1 .. Shown_Files (I).Text_Len);
+               Len_Image : constant String := Natural'Image (Text'Length);
+               Line : constant String :=
+                 "file " & Name & Len_Image & ASCII.LF;
+            begin
+               if Last + Line'Length + Text'Length + 1 > Parts'Length then
+                  exit;
+               end if;
+               Parts (Last + 1 .. Last + Line'Length) := Line;
+               Last := Last + Line'Length;
+               Parts (Last + 1 .. Last + Text'Length) := Text;
+               Last := Last + Text'Length;
+               Last := Last + 1;
+               Parts (Last) := ASCII.LF;
+            end;
+         end loop;
+         if Last + 4 <= Parts'Length then
+            Parts (Last + 1 .. Last + 4) := "end" & ASCII.LF;
+            Last := Last + 4;
+         end if;
+         return Parts (1 .. Last);
+      end;
+   end Examples_Body;
+
 
    function Is_Project (Name : String) return Boolean is
    begin
@@ -759,8 +972,14 @@ procedure Ada_Loop is
             Send_Response
               (Sock, "200 OK",
                "POCKET-STATUS 1" & ASCII.LF & "gprbuild: yes" & ASCII.LF
+               & "examples:" & Natural'Image (Shown_Count / 2) & ASCII.LF
                & "folder: " & Ada.Directories.Current_Directory & ASCII.LF);
          end if;
+      elsif Req_Last >= 12 and then Request (1 .. 4) = "GET "
+        and then Find (Request (1 .. Req_Last), " /examples ") > 0
+      then
+         Say (Stamp & " page asked for examples." & Natural'Image (Shown_Count / 2));
+         Send_Response (Sock, "200 OK", Examples_Body);
       elsif Req_Last >= 12 and then Request (1 .. 5) = "POST "
         and then Find (Request (1 .. Req_Last), " /check ") > 0
       then
@@ -832,6 +1051,20 @@ begin
       Ada.Command_Line.Set_Exit_Status (2);
       return;
    end if;
+   declare
+      From_Env : constant String := Env_Value ("POCKET_ADA_CORPUS");
+      Home : constant String := Env_Value ("HOME");
+      Chosen : constant String :=
+        (if From_Env'Length > 0 then From_Env
+         elsif Home'Length > 0 then Home & "/Desktop/ada-corpus"
+         else "");
+   begin
+      if Chosen'Length > 0 and then Chosen'Length <= Corpus'Length then
+         Corpus (1 .. Chosen'Length) := Chosen;
+         Corpus_Len := Chosen'Length;
+      end if;
+   end;
+   Load_Corpus;
    Ada.Directories.Set_Directory (Ada.Command_Line.Argument (1));
    Gprbuild := GNAT.OS_Lib.Locate_Exec_On_Path ("gprbuild");
    Create_Socket (Server, Family_Inet, Socket_Stream);
@@ -856,6 +1089,13 @@ begin
    end if;
    Say ("waiting for the page");
    Say ("GOAL.txt, PROGRESS.txt and OBSTACLES.txt are in the folder");
+   if Corpus_Len = 0 then
+      Say ("examples missing. No home directory for the corpus.");
+   elsif Shown_Count = 0 then
+      Say ("examples missing in " & Corpus (1 .. Corpus_Len));
+   else
+      Say ("examples" & Natural'Image (Shown_Count / 2) & " in " & Corpus (1 .. Corpus_Len));
+   end if;
    loop
       Accept_Socket (Server, Client, From);
       if From.Addr = Inet_Addr ("127.0.0.1") then

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8
+
+The terminal command can fill `~/Desktop/ada-corpus` with short AdaCore Learn examples that compile. Those files stay on the laptop and are not in this repository. Auto may show two or three of them when it asks for named `.adb` and `.gpr` files. Hello World programs from the course are left out.
+
 ## 0.7
 
 Auto asks Pocket Mind for named `.adb` and `.gpr` files and keeps the loop going. The model call no longer ends on the assistant placeholder, which had made the next turn fail. Shift+F9, or the Trace button, downloads a text file of the recent replies and the checker status. F9 still downloads Neuralese.
