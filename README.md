@@ -29,6 +29,7 @@ Type in the box at the bottom. Enter sends. The pretrained reply is the main col
 | Report | On a real pretrained reply. A short note on why it was wrong. Edit or clear it later. |
 | Copy | On every message, on hover. On a phone the button stays visible. Copies that message's text. |
 | Code copy | On each code block inside a reply. Copies that block only. |
+| Ada checker | On this computer, `ada-loop` builds a folder he chose. Auto feeds the compiler output back. |
 
 If the browser has no WebGPU, the page says so. The tiny mind still learns and the buttons still work.
 
@@ -55,6 +56,31 @@ The Neuralese gloss marks that memory with `!`. Up to six commentaries are added
 Every message has a Copy button. On a wide screen it appears when the pointer is over the message, or when the keyboard focus is inside it. On a phone, and on any screen that does not hover, the button stays visible. It copies the message text, not the tiny-mind line and not a report.
 
 When a reply contains code, each block has its own Copy button. A fenced block (three backticks) is always its own block. If the line after the opening fence is a filename such as `hello.adb`, or a filename sits on the line just above the fence, that name is the label and is not part of the copied text. The same split happens without fences when a line is nothing but a filename (`hello.adb`, `hello.ads`, `hello.gpr`, and the other source suffixes listed in `web/blocks.mjs`) and the following lines look like source. A filename mentioned inside a sentence stays ordinary text, so a paragraph is not turned into code. The page does not write Ada of its own. It only makes copyable whatever text is already in the reply.
+
+## Ada checker
+
+The page cannot run GNAT. On the computer where the sources should be built, start the checker and leave that terminal open:
+
+```
+gnatmake -gnata -gnatwa -gnatwe -o ada-loop src/ada_loop.adb
+./ada-loop ~/Desktop/helloWorldADA
+```
+
+The folder is the one he names. The checker listens only on `127.0.0.1:8766`. It accepts Ada bodies, specs, and one project file, writes them into that folder, and runs `gprbuild` on the project. It does not open a shell, and it will not run a command named by the model. A project that changes the compiler driver, or that points outside the folder, is refused and that refusal is written down.
+
+Then open this page in desktop Chrome and press Auto. When a reply already contains one file named like `hello.gpr` and at least one file named like `hello.adb`, Auto sends those files. The compiler output comes back as the next message, and Pocket Mind answers it. A build that fails is not trained again by the tiny mind. A build that succeeds is trained two extra passes, the same as a liked reply, and the loop stops for that reply. After six builds Auto waits until he presses Auto again.
+
+The folder holds:
+
+| File | What it is |
+| --- | --- |
+| `GOAL.txt` | The request from the chat, one line. |
+| `PROGRESS.txt` | One line per attempt: time, ok or fail or refused, and the project name. |
+| `OBSTACLES.txt` | The latest compiler output, or the reason the project was refused. `none` when the build succeeded. |
+| `hello.adb`, `hello.gpr`, and any other source names Pocket Mind used | The text from the reply, unchanged. |
+| `build/` | Object files and the raw `gprbuild` log. |
+
+He still starts the checker himself, and he still chooses the folder. Chrome may ask before the page may talk to a program on this computer; allow that. A phone can open the page, but the build runs only on the computer where `ada-loop` is running. SPARK is not required. The checker compiles. It does not run `gnatprove`.
 
 The tiny mind may offer a Neuralese file when a message says the chat is stuck (`stuck`, `nowhere`, `confused`, `huh`) or when its loss stops falling during Auto or Overnight. Stopping Auto or Overnight always downloads one.
 
@@ -89,6 +115,6 @@ sh tools/get-toolchain.sh
 - The tiny mind is a character network with 16 hidden units. It grows from 4 units as it trains. It is not a chat model. Early on, its line is fragments, and the loss number falling is the sign that it is learning.
 - Overnight keeps the screen on only when the browser allows Wake Lock. A sleeping laptop still pauses the tab. The last finished cycle is in IndexedDB.
 - GNAT 14 and GNAT 12 cannot both be installed from Ubuntu packages at once. This tree was checked with GNAT 12.4 (`gnatmake-12`) and with AdaWebPack's llvm-gcc 14 for the wasm object. Robert's laptop GNAT 12.3 is the run that counts.
-- There is no account, no server, and no key in this repo.
+- There is no account, no server, and no key in this repo. The Ada checker is a program he starts. It listens on this computer only and builds only the folder he named.
 
 MIT License, © 2026 Sternenfisch.

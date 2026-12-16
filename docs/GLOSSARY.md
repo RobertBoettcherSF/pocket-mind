@@ -19,6 +19,7 @@ One name for each idea. The identifier is what the code, the files and the Engli
 | PMNE | The text file that wraps one NLSE payload and a gloss | `PMNE` |
 | Gloss | The human-readable lines in a PMNE file | `gloss` |
 | Auto | Short self-improvement cycles while the tab is open | `auto` |
+| Ada checker | The program on his computer that builds one folder with gprbuild | `ada-loop` |
 | Overnight | A long run that asks the browser to keep the screen awake | `overnight` |
 | Checkpoint | The saved world after a cycle, so a closed tab loses little | `checkpoint` |
 | Core state | The fixed-size Ada world, stored as base64 inside an export | `coreB64` |

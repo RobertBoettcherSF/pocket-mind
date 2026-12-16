@@ -138,6 +138,14 @@ else
   fail=1
 fi
 
+if sh tests/ada_loop.sh >obj/ada-loop-test.txt 2>&1; then
+  say "ada-loop ok"
+else
+  cat obj/ada-loop-test.txt
+  say "ada-loop FAIL"
+  fail=1
+fi
+
 if [ "$fail" -eq 0 ]; then
   say "smoke ok"
   exit 0

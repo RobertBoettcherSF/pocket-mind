@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5
+
+Auto can send Ada that Pocket Mind wrote to a checker on his computer. He starts `ada-loop` and chooses the folder. The checker runs gprbuild there and the compiler output comes back into the chat. The folder keeps the goal, the progress, and the obstacles.
+
 ## 0.4
 
 Copy on every message, shown on hover and always visible on a phone. Each code block in a reply, including separate named files, has its own copy button.

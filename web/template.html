@@ -152,7 +152,8 @@
   #tiny h2 { margin: 0 0 4px; font-size: 14px; color: var(--tiny); }
   #opinion { margin: 0 0 8px; min-height: 1.4em; }
   #stats { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: 13px; }
-  #modeLine { margin: 6px 0 0; font-size: 13px; }
+  #modeLine, #adaLine { margin: 6px 0 0; font-size: 13px; }
+  #adaLine { color: var(--muted); }
   #offer { margin: 8px 0 0; }
   #offer button { margin-left: 8px; }
   #notices:empty { display: none; }
@@ -253,6 +254,7 @@
       <p id="opinion"></p>
       <div id="stats"></div>
       <p id="modeLine"></p>
+      <p id="adaLine"></p>
       <div id="offer" hidden></div>
     </section>
     <div id="composer">
@@ -280,6 +282,11 @@ const STR = {
     placeholder: "Send a message", send: "Send", stop: "Stop",
     up: "Like this reply", down: "Dislike this reply",
     copy: "Copy", copied: "Copied",
+    adaOff: "Ada checker off. Start ada-loop with a folder on this computer.",
+    adaOn: "Ada checker on. Auto can build Ada that Pocket Mind writes.",
+    adaNoGpr: "Ada checker is up, but gprbuild is not on PATH.",
+    adaBuild: "Ada checker is building.",
+    adaCap: "Ada checker stopped after 6 builds. Press Auto again to continue.",
     report: "Report", reportHint: "Why was this reply wrong?", reportSave: "Save", reportClear: "Clear",
     emptyTitle: "Pocket Mind",
     emptyBody: "A small chat model in this browser, and a tiny mind that learns from what you say.",
@@ -304,6 +311,11 @@ const STR = {
     placeholder: "Nachricht senden", send: "Senden", stop: "Stopp",
     up: "Diese Antwort gefällt mir", down: "Diese Antwort gefällt mir nicht",
     copy: "Kopieren", copied: "Kopiert",
+    adaOff: "Ada-Prüfung aus. ada-loop mit einem Ordner auf diesem Rechner starten.",
+    adaOn: "Ada-Prüfung an. Auto kann Ada bauen, das Pocket Mind schreibt.",
+    adaNoGpr: "Ada-Prüfung läuft, aber gprbuild fehlt im PATH.",
+    adaBuild: "Ada-Prüfung baut gerade.",
+    adaCap: "Ada-Prüfung stoppt nach 6 Versuchen. Auto erneut drücken.",
     report: "Melden", reportHint: "Warum war diese Antwort falsch?", reportSave: "Speichern", reportClear: "Entfernen",
     emptyTitle: "Pocket Mind",
     emptyBody: "Ein kleines Chatmodell in diesem Browser, und ein winziger Geist, der aus dem Gespräch lernt.",
@@ -328,6 +340,11 @@ const STR = {
     placeholder: "Escribe un mensaje", send: "Enviar", stop: "Parar",
     up: "Me gusta esta respuesta", down: "No me gusta esta respuesta",
     copy: "Copiar", copied: "Copiado",
+    adaOff: "Comprobador Ada apagado. Arranca ada-loop con una carpeta en este ordenador.",
+    adaOn: "Comprobador Ada encendido. Auto puede compilar el Ada que escriba Pocket Mind.",
+    adaNoGpr: "El comprobador Ada está en marcha, pero gprbuild no está en PATH.",
+    adaBuild: "El comprobador Ada está compilando.",
+    adaCap: "El comprobador Ada paró tras 6 compilaciones. Pulsa Auto otra vez.",
     report: "Informar", reportHint: "¿Por qué esta respuesta estaba mal?", reportSave: "Guardar", reportClear: "Borrar",
     emptyTitle: "Pocket Mind",
     emptyBody: "Un modelo pequeño en este navegador, y una mente minúscula que aprende de lo que dices.",
@@ -352,6 +369,11 @@ const STR = {
     placeholder: "Écrire un message", send: "Envoyer", stop: "Arrêter",
     up: "J'aime cette réponse", down: "Je n'aime pas cette réponse",
     copy: "Copier", copied: "Copié",
+    adaOff: "Vérificateur Ada arrêté. Lancez ada-loop avec un dossier sur cet ordinateur.",
+    adaOn: "Vérificateur Ada prêt. Auto peut compiler l'Ada écrit par Pocket Mind.",
+    adaNoGpr: "Le vérificateur Ada tourne, mais gprbuild n'est pas dans PATH.",
+    adaBuild: "Le vérificateur Ada compile.",
+    adaCap: "Le vérificateur Ada s'arrête après 6 compilations. Relancez Auto.",
     report: "Signaler", reportHint: "Pourquoi cette réponse était fausse ?", reportSave: "Enregistrer", reportClear: "Effacer",
     emptyTitle: "Pocket Mind",
     emptyBody: "Un petit modèle dans ce navigateur, et un esprit minuscule qui apprend de vos phrases.",
@@ -391,6 +413,14 @@ let fps = 0;
 let audioCtx = null;
 let modelLabel = "";
 let reportEditor = null;
+let adaHelper = false;
+let adaHelperUp = false;
+let adaBusy = false;
+let adaAttempts = 0;
+let adaWaiting = false;
+const adaChecked = new Set();
+const HELPER = "http://127.0.0.1:8766";
+const ADA_CAP = 6;
 
 function t(key) {
   const pack = STR[state.settings.lang] || STR["en-GB"];
@@ -457,6 +487,7 @@ function applyChrome() {
   renderStats();
   renderThread();
   renderList();
+  renderAdaLine();
 }
 
 function active() {
@@ -869,32 +900,8 @@ function promptMessages(conv) {
   return [{ role: "system", content: systemText() }, ...recent];
 }
 
-async function send() {
-  const text = $("input").value.trim();
-  if (!text || busy || !ada) return;
-  busy = true;
-  $("send").disabled = true;
-  $("input").value = "";
-  blip();
-  const conv = ensureChat();
-  if (conv.messages.length === 0) conv.title = text.slice(0, 42);
-  conv.messages.push({ role: "user", text, at: Date.now() });
-  const opinion = learnText(text, 0);
-  const messages = engine ? promptMessages(conv) : null;
-  const reply = { role: "assistant", text: "…", tiny: opinion, at: Date.now() };
-  conv.messages.push(reply);
-  renderThread();
-  renderList();
-  if (!engine) {
-    reply.text = $("modelLine").textContent || t("missing");
-    renderThread();
-    busy = false;
-    $("send").disabled = false;
-    save();
-    return;
-  }
-  $("stop").hidden = false;
-  stopGen = false;
+async function fillReply(conv, reply) {
+  const messages = promptMessages(conv);
   try {
     const result = await engine.chat.completions.create({
       messages,
@@ -928,12 +935,250 @@ async function send() {
   } catch (err) {
     reply.text = t("failed") + ": " + (err && err.message ? err.message : String(err));
   }
+}
+
+async function send() {
+  const text = $("input").value.trim();
+  if (!text || busy || !ada) return;
+  adaWaiting = false;
+  busy = true;
+  $("send").disabled = true;
+  $("input").value = "";
+  blip();
+  const conv = ensureChat();
+  if (conv.messages.length === 0) conv.title = text.slice(0, 42);
+  conv.messages.push({ role: "user", text, at: Date.now() });
+  const opinion = learnText(text, 0);
+  const reply = { role: "assistant", text: "…", tiny: opinion, at: Date.now() };
+  conv.messages.push(reply);
+  renderThread();
+  renderList();
+  if (!engine) {
+    reply.text = $("modelLine").textContent || t("missing");
+    renderThread();
+    busy = false;
+    $("send").disabled = false;
+    save();
+    return;
+  }
+  $("stop").hidden = false;
+  stopGen = false;
+  await fillReply(conv, reply);
   $("stop").hidden = true;
   busy = false;
   $("send").disabled = false;
   renderThread();
   renderStats();
   save();
+}
+
+function renderAdaLine() {
+  const el = $("adaLine");
+  if (!el) return;
+  if (adaAttempts >= ADA_CAP && mode === "auto") el.textContent = t("adaCap");
+  else if (!adaHelperUp) el.textContent = t("adaOff");
+  else if (!adaHelper) el.textContent = t("adaNoGpr");
+  else if (adaBusy) el.textContent = t("adaBuild");
+  else el.textContent = t("adaOn");
+}
+
+async function refreshAdaHelper() {
+  let text = "";
+  try {
+    const res = await fetch(HELPER + "/status", { cache: "no-store" });
+    text = res.ok ? await res.text() : "";
+  } catch (e) {
+    text = "";
+  }
+  adaHelperUp = text.includes("POCKET-STATUS");
+  adaHelper = text.includes("gprbuild: yes");
+  renderAdaLine();
+}
+
+function adaPayload(text) {
+  const parts = splitMessage(text);
+  const files = [];
+  const seen = new Set();
+  let adaish = false;
+  for (const part of parts) {
+    if (part.kind !== "code") continue;
+    const name = String(part.label || "").trim();
+    if (/^[A-Za-z][A-Za-z0-9_-]*\.(adb|ads|gpr)$/.test(name)) {
+      adaish = true;
+      if (!seen.has(name)) {
+        seen.add(name);
+        files.push({ name, text: part.text });
+      }
+    } else if (/^(ada|ada2012)?$/i.test(name) && /\b(procedure|project|package)\b/i.test(part.text)) {
+      adaish = true;
+    }
+  }
+  return { files, adaish };
+}
+
+function adaGoal(conv) {
+  for (let i = conv.messages.length - 1; i >= 0; i--) {
+    const m = conv.messages[i];
+    if (m.role === "user" && !String(m.text).startsWith("gprbuild said:")) {
+      const line = m.text.replace(/\s+/g, " ").trim();
+      if (line) return line.slice(0, 200);
+    }
+  }
+  return "Build the Ada Pocket Mind wrote";
+}
+
+function encodeCheck(goal, files) {
+  const enc = new TextEncoder();
+  const parts = [];
+  const goalLine = String(goal || "").replace(/[\r\n]+/g, " ").trim().slice(0, 200);
+  parts.push(enc.encode("POCKET-CHECK 1\ngoal: " + goalLine + "\n"));
+  for (const file of files) {
+    let text = String(file.text || "");
+    if (!text.endsWith("\n")) text += "\n";
+    const body = enc.encode(text);
+    parts.push(enc.encode("file " + file.name + " " + body.length + "\n"));
+    parts.push(body);
+    parts.push(enc.encode("\n"));
+  }
+  parts.push(enc.encode("end\n"));
+  let n = 0;
+  for (const part of parts) n += part.length;
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+function parseAdaResult(text) {
+  const lines = String(text || "").split("\n");
+  let status = "fail";
+  let at = lines.length;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].startsWith("status:")) status = lines[i].slice(7).trim();
+    if (lines[i] === "---") { at = i + 1; break; }
+  }
+  return { status, output: lines.slice(at).join("\n").trim() };
+}
+
+async function postAda(goal, files) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 60000);
+  try {
+    const res = await fetch(HELPER + "/check", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      body: encodeCheck(goal, files),
+      cache: "no-store",
+      signal: ctrl.signal
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(text.slice(0, 300));
+    return parseAdaResult(text);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function pushCompiler(conv, text) {
+  conv.messages.push({ role: "user", text, at: Date.now() });
+  learnText(String(text).slice(0, 500), 0);
+  renderThread();
+  renderList();
+}
+
+async function askAgain(conv) {
+  if (!engine || mode !== "auto") return false;
+  const reply = { role: "assistant", text: "…", tiny: $("opinion").textContent, at: Date.now() };
+  conv.messages.push(reply);
+  renderThread();
+  renderList();
+  $("stop").hidden = false;
+  stopGen = false;
+  await fillReply(conv, reply);
+  $("stop").hidden = true;
+  renderThread();
+  renderStats();
+  return !!(reply.model && reply.text && reply.text !== "…");
+}
+
+async function adaOnce() {
+  if (mode !== "auto" || !adaHelper) return false;
+  const conv = active();
+  if (!conv || !conv.messages.length || adaAttempts >= ADA_CAP) return false;
+  const last = conv.messages[conv.messages.length - 1];
+  if (last.role === "user" && String(last.text).startsWith("gprbuild said:")) {
+    if (String(last.text).startsWith("gprbuild said:\nok")) {
+      adaWaiting = false;
+      return false;
+    }
+    if (!engine) {
+      adaWaiting = true;
+      return false;
+    }
+    adaWaiting = false;
+    return askAgain(conv);
+  }
+  if (last.role !== "assistant" || !last.model || adaChecked.has(last)) return false;
+  const payload = adaPayload(last.text);
+  if (!payload.adaish) return false;
+  const gpr = payload.files.filter((f) => f.name.toLowerCase().endsWith(".gpr"));
+  const adb = payload.files.filter((f) => f.name.toLowerCase().endsWith(".adb"));
+  adaChecked.add(last);
+  adaAttempts += 1;
+  if (gpr.length !== 1 || adb.length < 1) {
+    last.build = "fail";
+    pushCompiler(conv, "gprbuild said:\nfail\nThe checker needs one project file whose name ends in .gpr and at least one Ada body whose name ends in .adb. Each file has to be named on its own. The checker does not write the Ada.");
+    if (!engine) { adaWaiting = true; return false; }
+    return askAgain(conv);
+  }
+  renderAdaLine();
+  let result;
+  try {
+    result = await postAda(adaGoal(conv), payload.files);
+  } catch (err) {
+    pushCompiler(conv, "gprbuild said:\nfail\nThe Ada checker did not answer. " + (err && err.message ? err.message : String(err)));
+    return false;
+  }
+  const ok = result.status === "ok";
+  last.build = ok ? "ok" : "fail";
+  let note = "gprbuild said:\n" + (ok ? "ok" : "fail") + "\n" + (result.output || result.status);
+  if (!ok) note += "\nFix the Ada and send the named files again.";
+  pushCompiler(conv, note);
+  if (ok) {
+    if (!hasReport(last) && last.rating !== "down") {
+      for (let pass = 0; pass < 2; pass++) learnText(last.text.slice(0, 500), 1);
+    }
+    return false;
+  }
+  if (!engine) { adaWaiting = true; return false; }
+  return askAgain(conv);
+}
+
+async function adaStep() {
+  if (adaBusy || busy || mode !== "auto" || !ada) return;
+  adaBusy = true;
+  busy = true;
+  $("send").disabled = true;
+  try {
+    await refreshAdaHelper();
+    if (!adaHelper) return;
+    for (let round = 0; round < ADA_CAP; round++) {
+      if (mode !== "auto") return;
+      const again = await adaOnce();
+      if (!again) return;
+    }
+  } finally {
+    adaBusy = false;
+    busy = false;
+    $("send").disabled = false;
+    $("stop").hidden = true;
+    renderAdaLine();
+    renderStats();
+    await save();
+  }
 }
 
 function snapshotCore() {
@@ -1027,18 +1272,25 @@ function downloadDebug() {
   downloadBlob("pocket-mind-debug.json", new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
 }
 
+function buildFailed(message) {
+  return !!(message && message.role === "assistant" && message.build === "fail");
+}
+
 function replayMessages(messages) {
   const out = [];
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i];
+    if (m.role === "user" && m.text.startsWith("gprbuild said:")) continue;
     const next = messages[i + 1];
-    const pairWrong = m.role === "user" && next && judgedWrong(next);
-    if (pairWrong || judgedWrong(m)) {
-      if (pairWrong) i += 1;
+    const pairSkip = m.role === "user" && next && (judgedWrong(next) || buildFailed(next));
+    if (pairSkip || judgedWrong(m) || buildFailed(m)) {
+      if (pairSkip) i += 1;
       continue;
     }
     const liked = (m.rating === "up" && !hasReport(m))
-      || (m.role === "user" && next && next.role === "assistant" && next.rating === "up" && !hasReport(next));
+      || (m.build === "ok" && m.rating !== "down" && !hasReport(m))
+      || (m.role === "user" && next && next.role === "assistant" && next.rating === "up" && !hasReport(next))
+      || (m.role === "user" && next && next.role === "assistant" && next.build === "ok" && next.rating !== "down" && !hasReport(next));
     out.push(m);
     if (liked) out.push(m);
   }
@@ -1046,7 +1298,7 @@ function replayMessages(messages) {
 }
 
 async function cycle(kind) {
-  if (!ada || busy) return;
+  if (!ada || busy || adaBusy) return;
   const conv = active();
   const recent = replayMessages(conv ? conv.messages.slice(-8) : []);
   for (const m of recent) {
@@ -1079,6 +1331,7 @@ async function cycle(kind) {
   const wake = kind === "overnight" ? (wakeLock ? t("wake") : t("wakeNo")) : "";
   $("modeLine").textContent = t(kind === "overnight" ? "night" : "auto") + " · " + t("cycle") + " " + cycleN + (wake ? " · " + wake : "");
   await save();
+  if (kind === "auto") await adaStep();
 }
 
 async function startMode(kind) {
@@ -1089,6 +1342,11 @@ async function startMode(kind) {
   if (mode !== "off") await stopMode(false);
   mode = kind;
   selfEmitted = false;
+  if (kind === "auto") {
+    adaAttempts = 0;
+    adaWaiting = false;
+    adaChecked.clear();
+  }
   cycleN = state.checkpoint && state.checkpoint.mode === kind ? state.checkpoint.cycle : 0;
   if (kind === "overnight" && navigator.wakeLock) {
     try { wakeLock = await navigator.wakeLock.request("screen"); }
@@ -1100,6 +1358,8 @@ async function startMode(kind) {
 }
 
 async function stopMode(download) {
+  stopGen = true;
+  if (engine && engine.interruptGenerate) engine.interruptGenerate();
   if (timer) clearInterval(timer);
   timer = null;
   const was = mode;
@@ -1214,6 +1474,8 @@ async function main() {
   requestAnimationFrame(tickFps);
   checkVersion();
   bootModel();
+  refreshAdaHelper();
+  setInterval(() => { refreshAdaHelper(); }, 8000);
 }
 
 $("form").addEventListener("submit", (e) => { e.preventDefault(); send(); });
