@@ -94,6 +94,14 @@ if [ -f obj/sample.nlse ]; then
     say "nlse FAIL"
     fail=1
   fi
+  node tests/blocks.mjs >obj/blocks.txt 2>&1
+  if [ $? -eq 0 ]; then
+    say "blocks ok"
+  else
+    cat obj/blocks.txt
+    say "blocks FAIL"
+    fail=1
+  fi
   node tests/format.mjs obj/sample.nlse >obj/format.txt 2>&1
   if [ $? -eq 0 ]; then
     say "format ok"

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4
+
+Copy on every message, shown on hover and always visible on a phone. Each code block in a reply, including separate named files, has its own copy button.
+
 ## 0.3
 
 A Report control on pretrained replies. The commentary says why the answer was wrong. It is kept with the chat, shown to the pretrained model on later turns, and marked in the Neuralese gloss. Auto and Overnight skip that exchange. The tiny character model is not trained on the commentary.

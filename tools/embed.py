@@ -28,6 +28,7 @@ wasm = base64.b64encode(wasm_path.read_bytes()).decode("ascii")
 html = template_path.read_text()
 html = html.replace("/*PMNE_JS*/", inline(root / "web" / "pmne.mjs"))
 html = html.replace("/*STATE_JS*/", inline(root / "web" / "state.mjs"))
+html = html.replace("/*BLOCKS_JS*/", inline(root / "web" / "blocks.mjs"))
 html = html.replace("/*WASM_B64*/", wasm)
 html = html.replace("/*STAMP*/", stamp)
 if "/*WASM_B64*/" in html or "/*STAMP*/" in html:

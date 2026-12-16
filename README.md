@@ -27,6 +27,8 @@ Type in the box at the bottom. Enter sends. The pretrained reply is the main col
 | Sound | A short tone on send. |
 | Thumbs | On a real pretrained reply. Press again to clear. |
 | Report | On a real pretrained reply. A short note on why it was wrong. Edit or clear it later. |
+| Copy | On every message, on hover. On a phone the button stays visible. Copies that message's text. |
+| Code copy | On each code block inside a reply. Copies that block only. |
 
 If the browser has no WebGPU, the page says so. The tiny mind still learns and the buttons still work.
 
@@ -47,6 +49,12 @@ Report sits next to the thumbs on a reply that came from the pretrained model. I
 A report means he judged that reply wrong. Auto and Overnight do not replay that exchange, the same as a thumbs down, even if the reply also has a thumbs up. The commentary is copied into the next prompt, with the reply, so the pretrained model can avoid that kind of answer. The tiny character model does not read the commentary and is not trained on those words. It only skips the exchange later. The pass it already took when the reply first arrived stays.
 
 The Neuralese gloss marks that memory with `!`. Up to six commentaries are added as `report:` lines in the gloss, each shortened to 180 characters. The NLSE payload is unchanged.
+
+## Copy
+
+Every message has a Copy button. On a wide screen it appears when the pointer is over the message, or when the keyboard focus is inside it. On a phone, and on any screen that does not hover, the button stays visible. It copies the message text, not the tiny-mind line and not a report.
+
+When a reply contains code, each block has its own Copy button. A fenced block (three backticks) is always its own block. If the line after the opening fence is a filename such as `hello.adb`, or a filename sits on the line just above the fence, that name is the label and is not part of the copied text. The same split happens without fences when a line is nothing but a filename (`hello.adb`, `hello.ads`, `hello.gpr`, and the other source suffixes listed in `web/blocks.mjs`) and the following lines look like source. A filename mentioned inside a sentence stays ordinary text, so a paragraph is not turned into code. The page does not write Ada of its own. It only makes copyable whatever text is already in the reply.
 
 The tiny mind may offer a Neuralese file when a message says the chat is stuck (`stuck`, `nowhere`, `confused`, `huh`) or when its loss stops falling during Auto or Overnight. Stopping Auto or Overnight always downloads one.
 

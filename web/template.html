@@ -76,7 +76,18 @@
   #modelLine { color: var(--muted); font-size: 13px; flex-basis: 100%; }
   .tool[aria-pressed="true"] { background: #ececf1; color: #202123; }
   #thread { flex: 1; overflow: auto; }
-  .msg { padding: 22px 16px; }
+  .msg { padding: 22px 16px; position: relative; }
+  .copy-msg {
+    position: absolute; top: 8px; right: 12px; z-index: 1;
+    border: 1px solid var(--line); background: var(--bar); color: var(--text);
+    border-radius: 6px; min-height: 32px; padding: 4px 10px; font-size: 13px;
+    opacity: 0;
+  }
+  .msg:hover .copy-msg, .msg:focus-within .copy-msg { opacity: 1; }
+  @media (hover: none), (max-width: 959px) {
+    .copy-msg { opacity: 1; }
+    .msg .inner { padding-right: 76px; }
+  }
   .msg.assistant { background: var(--stripe); }
   .msg .inner { max-width: 48rem; margin: 0 auto; display: flex; gap: 14px; }
   .avatar {
@@ -86,6 +97,23 @@
   .msg.user .avatar { background: var(--user); color: #111; }
   .msg.assistant .avatar { background: var(--accent); color: #202123; }
   .msg .body { white-space: pre-wrap; word-break: break-word; }
+  .msg .body.rich { white-space: normal; }
+  .msg .prose { white-space: pre-wrap; word-break: break-word; margin: 0 0 8px; }
+  .code {
+    margin: 8px 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+    background: #202123;
+  }
+  .code-bar {
+    display: flex; align-items: center; gap: 8px; padding: 6px 8px;
+    border-bottom: 1px solid var(--line); background: #2b2c2f;
+  }
+  .code-label { flex: 1; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .copy-code {
+    border: 1px solid var(--line); background: transparent; color: var(--text);
+    border-radius: 6px; min-height: 32px; padding: 4px 10px; font-size: 13px;
+  }
+  .code pre { margin: 0; padding: 10px 12px; overflow: auto; }
+  .code code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; white-space: pre; }
   .tiny-note { margin: 10px 0 0; color: var(--tiny); font-size: 14px; }
   .rates { display: flex; gap: 6px; margin-top: 8px; }
   .thumb {
@@ -241,6 +269,7 @@
 <script>
 /*PMNE_JS*/
 /*STATE_JS*/
+/*BLOCKS_JS*/
 const STAMP = "/*STAMP*/";
 const WASM_B64 = "/*WASM_B64*/";
 
@@ -250,6 +279,7 @@ const STR = {
     nlse: "Neuralese", debug: "Debug", soundOn: "Sound on", soundOff: "Sound off",
     placeholder: "Send a message", send: "Send", stop: "Stop",
     up: "Like this reply", down: "Dislike this reply",
+    copy: "Copy", copied: "Copied",
     report: "Report", reportHint: "Why was this reply wrong?", reportSave: "Save", reportClear: "Clear",
     emptyTitle: "Pocket Mind",
     emptyBody: "A small chat model in this browser, and a tiny mind that learns from what you say.",
@@ -273,6 +303,7 @@ const STR = {
     nlse: "Neuralese", debug: "Debug", soundOn: "Ton an", soundOff: "Ton aus",
     placeholder: "Nachricht senden", send: "Senden", stop: "Stopp",
     up: "Diese Antwort gefällt mir", down: "Diese Antwort gefällt mir nicht",
+    copy: "Kopieren", copied: "Kopiert",
     report: "Melden", reportHint: "Warum war diese Antwort falsch?", reportSave: "Speichern", reportClear: "Entfernen",
     emptyTitle: "Pocket Mind",
     emptyBody: "Ein kleines Chatmodell in diesem Browser, und ein winziger Geist, der aus dem Gespräch lernt.",
@@ -296,6 +327,7 @@ const STR = {
     nlse: "Neuralese", debug: "Depurar", soundOn: "Sonido", soundOff: "Sin sonido",
     placeholder: "Escribe un mensaje", send: "Enviar", stop: "Parar",
     up: "Me gusta esta respuesta", down: "No me gusta esta respuesta",
+    copy: "Copiar", copied: "Copiado",
     report: "Informar", reportHint: "¿Por qué esta respuesta estaba mal?", reportSave: "Guardar", reportClear: "Borrar",
     emptyTitle: "Pocket Mind",
     emptyBody: "Un modelo pequeño en este navegador, y una mente minúscula que aprende de lo que dices.",
@@ -319,6 +351,7 @@ const STR = {
     nlse: "Neuralese", debug: "Debug", soundOn: "Son", soundOff: "Son coupé",
     placeholder: "Écrire un message", send: "Envoyer", stop: "Arrêter",
     up: "J'aime cette réponse", down: "Je n'aime pas cette réponse",
+    copy: "Copier", copied: "Copié",
     report: "Signaler", reportHint: "Pourquoi cette réponse était fausse ?", reportSave: "Enregistrer", reportClear: "Effacer",
     emptyTitle: "Pocket Mind",
     emptyBody: "Un petit modèle dans ce navigateur, et un esprit minuscule qui apprend de vos phrases.",
@@ -509,7 +542,7 @@ function renderThread(stick) {
     const col = document.createElement("div");
     const body = document.createElement("div");
     body.className = "body";
-    body.textContent = m.text;
+    fillBody(body, m.text);
     col.append(body);
     if (m.tiny) {
       const note = document.createElement("p");
@@ -531,10 +564,90 @@ function renderThread(stick) {
       if (reportEditor === m) col.append(reportForm(m));
     }
     inner.append(av, col);
-    row.append(inner);
+    row.append(copyMessageButton(m), inner);
     thread.append(row);
   }
   thread.scrollTop = stick === false ? keep : thread.scrollHeight;
+}
+
+function copyText(text, button) {
+  const value = String(text || "");
+  const done = () => {
+    const previous = button.textContent;
+    button.textContent = t("copied");
+    setTimeout(() => { button.textContent = previous; }, 1200);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(value).then(done).catch(() => fallbackCopy(value, done));
+  } else {
+    fallbackCopy(value, done);
+  }
+}
+
+function fallbackCopy(value, done) {
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.left = "-9999px";
+  document.body.append(area);
+  area.select();
+  document.execCommand("copy");
+  area.remove();
+  done();
+}
+
+function copyMessageButton(message) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "copy-msg";
+  b.textContent = t("copy");
+  b.setAttribute("aria-label", t("copy"));
+  b.addEventListener("click", () => copyText(message.text, b));
+  return b;
+}
+
+function fillBody(el, text) {
+  const parts = splitMessage(text);
+  const onlyProse = parts.length === 1 && parts[0].kind === "text";
+  if (onlyProse) {
+    el.textContent = text;
+    return;
+  }
+  el.classList.add("rich");
+  for (const part of parts) {
+    if (part.kind === "text") {
+      const prose = document.createElement("div");
+      prose.className = "prose";
+      prose.textContent = part.text;
+      el.append(prose);
+    } else {
+      el.append(codeBlock(part));
+    }
+  }
+}
+
+function codeBlock(part) {
+  const box = document.createElement("div");
+  box.className = "code";
+  const bar = document.createElement("div");
+  bar.className = "code-bar";
+  const label = document.createElement("span");
+  label.className = "code-label";
+  label.textContent = part.label || "";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "copy-code";
+  button.textContent = t("copy");
+  button.setAttribute("aria-label", part.label ? t("copy") + " " + part.label : t("copy"));
+  button.addEventListener("click", () => copyText(part.text, button));
+  bar.append(label, button);
+  const pre = document.createElement("pre");
+  const code = document.createElement("code");
+  code.textContent = part.text;
+  pre.append(code);
+  box.append(bar, pre);
+  return box;
 }
 
 function hasReport(message) {
