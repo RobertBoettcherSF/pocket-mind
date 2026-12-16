@@ -92,7 +92,20 @@
     border: 1px solid var(--line); background: transparent; border-radius: 6px;
     min-width: 40px; min-height: 32px; padding: 4px 8px; font-size: 16px; line-height: 1;
   }
-  .thumb[aria-pressed="true"] { background: var(--accent); color: #202123; border-color: var(--accent); }
+  .thumb[aria-pressed="true"], .report[aria-pressed="true"] {
+    background: var(--accent); color: #202123; border-color: var(--accent);
+  }
+  .report {
+    border: 1px solid var(--line); background: transparent; border-radius: 6px;
+    min-height: 32px; padding: 4px 10px; font-size: 14px;
+  }
+  .report-note { margin: 8px 0 0; color: var(--muted); font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .report-box { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-width: 36rem; }
+  .report-box textarea {
+    width: 100%; min-height: 64px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--input); padding: 8px; font-size: 16px;
+  }
+  .report-box .row-btns { justify-content: flex-start; }
   #empty {
     max-width: 40rem; margin: 12vh auto 0; text-align: center; padding: 16px;
   }
@@ -237,6 +250,7 @@ const STR = {
     nlse: "Neuralese", debug: "Debug", soundOn: "Sound on", soundOff: "Sound off",
     placeholder: "Send a message", send: "Send", stop: "Stop",
     up: "Like this reply", down: "Dislike this reply",
+    report: "Report", reportHint: "Why was this reply wrong?", reportSave: "Save", reportClear: "Clear",
     emptyTitle: "Pocket Mind",
     emptyBody: "A small chat model in this browser, and a tiny mind that learns from what you say.",
     tiny: "Tiny mind", loading: "Downloading the small chat model",
@@ -259,6 +273,7 @@ const STR = {
     nlse: "Neuralese", debug: "Debug", soundOn: "Ton an", soundOff: "Ton aus",
     placeholder: "Nachricht senden", send: "Senden", stop: "Stopp",
     up: "Diese Antwort gefällt mir", down: "Diese Antwort gefällt mir nicht",
+    report: "Melden", reportHint: "Warum war diese Antwort falsch?", reportSave: "Speichern", reportClear: "Entfernen",
     emptyTitle: "Pocket Mind",
     emptyBody: "Ein kleines Chatmodell in diesem Browser, und ein winziger Geist, der aus dem Gespräch lernt.",
     tiny: "Winziger Geist", loading: "Das kleine Chatmodell wird geladen",
@@ -281,6 +296,7 @@ const STR = {
     nlse: "Neuralese", debug: "Depurar", soundOn: "Sonido", soundOff: "Sin sonido",
     placeholder: "Escribe un mensaje", send: "Enviar", stop: "Parar",
     up: "Me gusta esta respuesta", down: "No me gusta esta respuesta",
+    report: "Informar", reportHint: "¿Por qué esta respuesta estaba mal?", reportSave: "Guardar", reportClear: "Borrar",
     emptyTitle: "Pocket Mind",
     emptyBody: "Un modelo pequeño en este navegador, y una mente minúscula que aprende de lo que dices.",
     tiny: "Mente minúscula", loading: "Descargando el modelo pequeño",
@@ -303,6 +319,7 @@ const STR = {
     nlse: "Neuralese", debug: "Debug", soundOn: "Son", soundOff: "Son coupé",
     placeholder: "Écrire un message", send: "Envoyer", stop: "Arrêter",
     up: "J'aime cette réponse", down: "Je n'aime pas cette réponse",
+    report: "Signaler", reportHint: "Pourquoi cette réponse était fausse ?", reportSave: "Enregistrer", reportClear: "Effacer",
     emptyTitle: "Pocket Mind",
     emptyBody: "Un petit modèle dans ce navigateur, et un esprit minuscule qui apprend de vos phrases.",
     tiny: "Esprit minuscule", loading: "Téléchargement du petit modèle",
@@ -340,6 +357,7 @@ let lastCrash = [];
 let fps = 0;
 let audioCtx = null;
 let modelLabel = "";
+let reportEditor = null;
 
 function t(key) {
   const pack = STR[state.settings.lang] || STR["en-GB"];
@@ -502,14 +520,81 @@ function renderThread(stick) {
     if (m.model) {
       const rates = document.createElement("div");
       rates.className = "rates";
-      rates.append(thumbButton(m, "up", "👍"), thumbButton(m, "down", "👎"));
+      rates.append(thumbButton(m, "up", "👍"), thumbButton(m, "down", "👎"), reportButton(m));
       col.append(rates);
+      if (hasReport(m) && reportEditor !== m) {
+        const note = document.createElement("p");
+        note.className = "report-note";
+        note.textContent = m.report.trim();
+        col.append(note);
+      }
+      if (reportEditor === m) col.append(reportForm(m));
     }
     inner.append(av, col);
     row.append(inner);
     thread.append(row);
   }
   thread.scrollTop = stick === false ? keep : thread.scrollHeight;
+}
+
+function hasReport(message) {
+  return !!(message && typeof message.report === "string" && message.report.trim().length > 0);
+}
+
+function judgedWrong(message) {
+  return !!(message && message.role === "assistant" && (message.rating === "down" || hasReport(message)));
+}
+
+function reportButton(message) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "report";
+  b.textContent = t("report");
+  b.setAttribute("aria-pressed", hasReport(message) || reportEditor === message ? "true" : "false");
+  b.addEventListener("click", () => {
+    reportEditor = reportEditor === message ? null : message;
+    renderThread(false);
+  });
+  return b;
+}
+
+function reportForm(message) {
+  const box = document.createElement("form");
+  box.className = "report-box";
+  const field = document.createElement("textarea");
+  field.maxLength = 500;
+  field.placeholder = t("reportHint");
+  field.setAttribute("aria-label", t("reportHint"));
+  field.value = typeof message.report === "string" ? message.report : "";
+  const row = document.createElement("div");
+  row.className = "row-btns";
+  const saveBtn = document.createElement("button");
+  saveBtn.type = "submit";
+  saveBtn.className = "tool";
+  saveBtn.textContent = t("reportSave");
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "tool";
+  clearBtn.textContent = t("reportClear");
+  clearBtn.addEventListener("click", () => saveReport(message, ""));
+  row.append(saveBtn, clearBtn);
+  box.append(field, row);
+  box.addEventListener("submit", (e) => {
+    e.preventDefault();
+    saveReport(message, field.value);
+  });
+  return box;
+}
+
+function saveReport(message, text) {
+  if (!message.model) return;
+  const trimmed = String(text || "").trim().slice(0, 500);
+  message.report = trimmed.length > 0 ? trimmed : null;
+  reportEditor = null;
+  const code = hasReport(message) ? 3 : message.rating === "up" ? 1 : message.rating === "down" ? 2 : 0;
+  markText(message.text, code);
+  renderThread(false);
+  save();
 }
 
 function thumbButton(message, which, glyph) {
@@ -588,12 +673,14 @@ function clipText(s, n) {
 function preferenceBlock() {
   const liked = [];
   const disliked = [];
+  const reports = [];
   for (const c of state.conversations) {
     for (let i = 0; i < c.messages.length; i++) {
       const m = c.messages[i];
       if (!m.model || m.role !== "assistant") continue;
       const prev = i > 0 && c.messages[i - 1].role === "user" ? c.messages[i - 1].text : "";
-      if (m.rating === "up") liked.push({ q: prev, a: m.text });
+      if (hasReport(m)) reports.push({ a: m.text, why: m.report });
+      else if (m.rating === "up") liked.push({ q: prev, a: m.text });
       else if (m.rating === "down") disliked.push(m.text);
     }
   }
@@ -604,6 +691,10 @@ function preferenceBlock() {
   }
   for (const text of disliked.slice(-1)) {
     parts.push("He disliked this reply. Do not imitate it:\n" + clipText(text, 200));
+  }
+  for (const ex of reports.slice(-2)) {
+    parts.push("He reported this reply as wrong.\nReply: " + clipText(ex.a, 200)
+      + "\nWhy: " + clipText(ex.why, 240));
   }
   return parts.join("\n\n");
 }
@@ -633,8 +724,9 @@ function applyMarks() {
   if (!ada) return;
   for (const c of state.conversations) {
     for (const m of c.messages) {
-      if (!m.model || !m.rating) continue;
-      markText(m.text, m.rating === "up" ? 1 : 2);
+      if (!m.model) continue;
+      const code = hasReport(m) ? 3 : m.rating === "up" ? 1 : m.rating === "down" ? 2 : 0;
+      if (code !== 0) markText(m.text, code);
     }
   }
 }
@@ -643,7 +735,7 @@ function rateMessage(message, which) {
   if (!message.model || busy) return;
   message.rating = message.rating === which ? null : which;
   markText(message.text, message.rating === "up" ? 1 : message.rating === "down" ? 2 : 0);
-  if (message.rating === "up") {
+  if (message.rating === "up" && !hasReport(message)) {
     const conv = state.conversations.find((c) => c.messages.includes(message));
     const index = conv ? conv.messages.indexOf(message) : -1;
     const prev = index > 0 ? conv.messages[index - 1] : null;
@@ -795,7 +887,14 @@ function downloadNeuralese(reason) {
   if (nlseLen < 40) return;
   const nlse = mem().slice(ada.pm_nlse_ptr(), ada.pm_nlse_ptr() + nlseLen);
   const glossLen = ada.pm_write_gloss();
-  const gloss = readBuf(ada.pm_gloss_ptr(), glossLen);
+  let gloss = readBuf(ada.pm_gloss_ptr(), glossLen);
+  const reports = [];
+  for (const c of state.conversations) {
+    for (const m of c.messages) {
+      if (m.model && hasReport(m)) reports.push("report: " + clipText(m.report, 180));
+    }
+  }
+  if (reports.length) gloss += reports.slice(-6).join("\n") + "\n";
   const text = buildPmne({ stamp: STAMP, reason, gloss, nlse });
   downloadBlob("pocket-mind-" + reason + ".pmne", new Blob([text], { type: "text/plain" }));
 }
@@ -820,12 +919,13 @@ function replayMessages(messages) {
   for (let i = 0; i < messages.length; i++) {
     const m = messages[i];
     const next = messages[i + 1];
-    const pairDown = m.role === "user" && next && next.role === "assistant" && next.rating === "down";
-    if (pairDown || (m.role === "assistant" && m.rating === "down")) {
-      if (pairDown) i += 1;
+    const pairWrong = m.role === "user" && next && judgedWrong(next);
+    if (pairWrong || judgedWrong(m)) {
+      if (pairWrong) i += 1;
       continue;
     }
-    const liked = m.rating === "up" || (m.role === "user" && next && next.role === "assistant" && next.rating === "up");
+    const liked = (m.rating === "up" && !hasReport(m))
+      || (m.role === "user" && next && next.role === "assistant" && next.rating === "up" && !hasReport(next));
     out.push(m);
     if (liked) out.push(m);
   }
@@ -841,8 +941,9 @@ async function cycle(kind) {
     if (n > 0) {
       ada.pm_observe(n);
       ada.pm_note(n, m.role === "user" ? 0 : 1);
-      if (m.model && m.rating === "up") ada.pm_mark(n, 1);
-      if (m.model && m.rating === "down") ada.pm_mark(n, 2);
+      if (m.model && hasReport(m)) ada.pm_mark(n, 3);
+      else if (m.model && m.rating === "up") ada.pm_mark(n, 1);
+      else if (m.model && m.rating === "down") ada.pm_mark(n, 2);
     }
   }
   const steps = kind === "overnight" ? 48 : 16;

@@ -26,7 +26,7 @@ state.conversations.push({
   title: "Hello",
   messages: [
     { role: "user", text: "hi", at: 1 },
-    { role: "assistant", text: "hello", tiny: "?", at: 2, model: true, rating: "up" },
+    { role: "assistant", text: "hello", tiny: "?", at: 2, model: true, rating: "up", report: "too vague" },
   ],
 });
 state.coreB64 = "YQ==";
@@ -34,6 +34,7 @@ const again = parseState(serializeState(state));
 if (again.conversations[0].messages[1].tiny !== "?") throw new Error("roundtrip");
 if (again.conversations[0].messages[1].rating !== "up") throw new Error("rating");
 if (again.conversations[0].messages[1].model !== true) throw new Error("model flag");
+if (again.conversations[0].messages[1].report !== "too vague") throw new Error("report");
 let badRating = false;
 try {
   const broken = JSON.parse(serializeState(state));

@@ -16,7 +16,7 @@ package Pocket_Mind.Brain is
 
    procedure Set_Mark
      (W : in out World; Data : Byte_Buf; Mark : Natural; Updated : out Boolean)
-   with Pre => Mark <= 2;
+   with Pre => Mark <= 3;
 
    function Train (W : in out World; Steps : Natural) return Integer;
 

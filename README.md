@@ -26,6 +26,7 @@ Type in the box at the bottom. Enter sends. The pretrained reply is the main col
 | EN DE ES FR | The chrome language. The chat itself stays in the language you type. |
 | Sound | A short tone on send. |
 | Thumbs | On a real pretrained reply. Press again to clear. |
+| Report | On a real pretrained reply. A short note on why it was wrong. Edit or clear it later. |
 
 If the browser has no WebGPU, the page says so. The tiny mind still learns and the buttons still work.
 
@@ -38,6 +39,14 @@ The thumbs do not retrain the pretrained model. Up to two liked replies are copi
 The tiny mind already took one training pass when the reply arrived, and a thumb cannot undo that pass. A like runs two more passes on that exchange. A dislike adds no further training, and Auto and Overnight skip that exchange. A like also raises the memory score, so the note is more likely to be kept.
 
 In a Neuralese gloss, a liked memory is marked `+` and a disliked memory is marked `-`. An unrated memory has no mark.
+
+## Report
+
+Report sits next to the thumbs on a reply that came from the pretrained model. It opens a short box: why this response was wrong. Save keeps that commentary on the message. Report again edits it. Clear removes it. Export and import carry it with the chat. Status lines still have no Report button, and they are still sent back in the history.
+
+A report means he judged that reply wrong. Auto and Overnight do not replay that exchange, the same as a thumbs down, even if the reply also has a thumbs up. The commentary is copied into the next prompt, with the reply, so the pretrained model can avoid that kind of answer. The tiny character model does not read the commentary and is not trained on those words. It only skips the exchange later. The pass it already took when the reply first arrived stays.
+
+The Neuralese gloss marks that memory with `!`. Up to six commentaries are added as `report:` lines in the gloss, each shortened to 180 characters. The NLSE payload is unchanged.
 
 The tiny mind may offer a Neuralese file when a message says the chat is stuck (`stuck`, `nowhere`, `confused`, `huh`) or when its loss stops falling during Auto or Overnight. Stopping Auto or Overnight always downloads one.
 

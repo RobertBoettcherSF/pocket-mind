@@ -14,15 +14,16 @@ package Pocket_Mind.Memory is
       Data : Byte_Buf;
       Lat  : Latent);
 
-   --  Mark is 0 none, 1 liked, 2 disliked. A repeat of the same note keeps
-   --  the mark already stored. Set_Mark changes it and, for a like, raises
-   --  the score. Updated is false when no slot shares the note's prefix.
+   --  Mark is 0 none, 1 liked, 2 disliked, 3 reported. A repeat of the same
+   --  note keeps the mark already stored. Set_Mark changes it and, for a
+   --  like, raises the score. Updated is false when no slot shares the
+   --  note's prefix.
    procedure Set_Mark
      (B       : in out Bank;
       Data    : Byte_Buf;
       Mark    : Natural;
       Updated : out Boolean)
-   with Pre => Mark <= 2;
+   with Pre => Mark <= 3;
 
    procedure Consolidate (B : in out Bank);
 

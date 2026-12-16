@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3
+
+A Report control on pretrained replies. The commentary says why the answer was wrong. It is kept with the chat, shown to the pretrained model on later turns, and marked in the Neuralese gloss. Auto and Overnight skip that exchange. The tiny character model is not trained on the commentary.
+
 ## 0.2
 
 Thumbs on pretrained replies. A like is kept as an example for the next prompt and trained extra by the tiny mind. A dislike is named in the prompt, skipped by later tiny-mind training, and marked in the Neuralese gloss. The pretrained weights are not changed.

@@ -81,7 +81,7 @@ package body Pocket_API is
       Updated : Boolean;
    begin
       if not Is_Ready or else Len <= 0 or else Len > Pocket_Mind.Text_Cap
-        or else Code not in 0 .. 2
+        or else Code not in 0 .. 3
       then
          return -1;
       end if;

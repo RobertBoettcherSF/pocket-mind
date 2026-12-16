@@ -255,7 +255,7 @@ package body Pocket_Mind.Memory is
          Pad := Bytes.Get_U16 (Buf, Cursor);
          Score := Bytes.Get_U32 (Buf, Cursor);
          Len := Bytes.Get_U32 (Buf, Cursor);
-         if Pad > 2 or else Used_B > 1 or else Role_B > 1
+         if Pad > 3 or else Used_B > 1 or else Role_B > 1
            or else Score > U32 (Score_Max) or else Len > U32 (Mem_Text)
          then
             OK := False;

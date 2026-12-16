@@ -31,6 +31,8 @@ function checkMessage(m) {
     throw new Error("bad rating");
   }
   if (m.model != null && typeof m.model !== "boolean") throw new Error("bad model flag");
+  if (m.report != null && typeof m.report !== "string") throw new Error("bad report");
+  if (typeof m.report === "string" && m.report.length > 500) throw new Error("report too long");
 }
 
 function checkConversation(c) {

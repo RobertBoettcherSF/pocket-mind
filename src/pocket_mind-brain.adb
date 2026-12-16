@@ -333,6 +333,9 @@ package body Pocket_Mind.Brain is
             elsif Memory.Slot_Mark (W.Mem, I) = 2 then
                Add_Char (Buf, Cursor, '-');
                Add_Char (Buf, Cursor, ' ');
+            elsif Memory.Slot_Mark (W.Mem, I) = 3 then
+               Add_Char (Buf, Cursor, '!');
+               Add_Char (Buf, Cursor, ' ');
             end if;
             if Memory.Slot_Role (W.Mem, I) = 1 then
                Add_Str (Buf, Cursor, "a: ");

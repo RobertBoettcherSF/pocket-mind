@@ -141,10 +141,16 @@ begin
       pragma Assert (Pocket_API.Write_Gloss > 10);
       pragma Assert (Has ('-', ' ', 'u'));
       pragma Assert (not Has ('+', ' ', 'u'));
+      pragma Assert (Pocket_API.Mark (Sample'Length, 3) = 0);
+      pragma Assert (Pocket_API.Write_Gloss > 10);
+      pragma Assert (Has ('!', ' ', 'u'));
+      pragma Assert (not Has ('+', ' ', 'u'));
+      pragma Assert (not Has ('-', ' ', 'u'));
       pragma Assert (Pocket_API.Mark (Sample'Length, 0) = 0);
       pragma Assert (Pocket_API.Write_Gloss > 10);
       pragma Assert (not Has ('+', ' ', 'u'));
       pragma Assert (not Has ('-', ' ', 'u'));
+      pragma Assert (not Has ('!', ' ', 'u'));
    end;
    Ada.Text_IO.Put_Line ("smoke ok");
 end Smoke;
